@@ -46,6 +46,7 @@
   "unexpectedHelp": "حدث خطأ غير متوقع، حاول مرة أخرى",
   "noResultsHelp": "استخدم كلمات أو إعدادات أخرى",
   "searchNoResultsHelp": "جرب استخدام كلمات أو إعدادات أخرى",
+  "arabicOnlySearchNotice": "يدعم البحث حاليًا اللغة العربية فقط.",
   "serverUpdateRequired": "يحتاج خادم البحث إلى تحديث لدعم استبعاد عوامل التصفية",
   "serverUpdateHelp": "حدّث الخادم أو اختر عددًا أقل من الخيارات للبحث",
   "favouriteAddFailed": "تعذّر حفظ الحديث",

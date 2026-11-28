@@ -516,10 +516,9 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
 
       return Expanded(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   icon,
@@ -545,6 +544,17 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
                   ),
                   textAlign: TextAlign.center,
                 ),
+                if (vm.submittedQueryHasNonArabicLetters) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    context.l10n.arabicOnlySearchNotice,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 ElevatedButton.icon(
                   onPressed: () => _onSearch(),

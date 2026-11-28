@@ -51,6 +51,7 @@
   "unexpectedHelp": "Something went wrong. Try again",
   "noResultsHelp": "Try different words or filters",
   "searchNoResultsHelp": "Try different words or filters",
+  "arabicOnlySearchNotice": "Search currently supports Arabic only.",
   "serverUpdateRequired": "The search server needs an update to support filter exclusions",
   "serverUpdateHelp": "Update the server or select fewer search options",
   "favouriteAddFailed": "Could not save the hadith",

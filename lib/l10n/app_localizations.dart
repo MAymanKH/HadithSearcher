@@ -374,6 +374,12 @@ abstract class AppLocalizations {
   /// **'Try different words or filters'**
   String get searchNoResultsHelp;
 
+  /// No description provided for @arabicOnlySearchNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Search currently supports Arabic only.'**
+  String get arabicOnlySearchNotice;
+
   /// No description provided for @serverUpdateRequired.
   ///
   /// In en, this message translates to:

@@ -783,21 +783,24 @@ void main() {
     tester,
   ) async {
     final response = Completer<http.Response>();
+    final notice = find.text('يدعم البحث حاليًا اللغة العربية فقط.');
     await http.runWithClient(
       () async {
         await mount(tester, width: 400);
         await tester.tap(find.byType(TextField));
-        await tester.enterText(find.byType(TextField), 'first');
+        await tester.enterText(find.byType(TextField), 'الصلاة prayer');
         expect(tester.testTextInput.isVisible, isTrue);
         await tester.tap(find.widgetWithText(ElevatedButton, 'بحث'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         expect(tester.testTextInput.isVisible, isFalse);
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(notice, findsNothing);
         expect(find.byType(TextField), findsOneWidget);
         await tester.tap(find.byType(TextField));
-        await tester.enterText(find.byType(TextField), 'second');
-        expect(find.text('second'), findsOneWidget);
+        const arabicQuery = 'الصَّلَاة ١٢ 34؟ 🙂';
+        await tester.enterText(find.byType(TextField), arabicQuery);
+        expect(find.text(arabicQuery), findsOneWidget);
         response.complete(
           http.Response(
             '{"metadata":{"length":0,"hasNextPage":false},"data":[]}',
@@ -805,6 +808,21 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.text('لا توجد نتائج'), findsOneWidget);
+        expect(notice, findsOneWidget);
+        expect(
+          tester.getTopLeft(notice).dy,
+          greaterThan(
+            tester
+                .getBottomLeft(find.text('جرب استخدام كلمات أو إعدادات أخرى'))
+                .dy,
+          ),
+        );
+
+        await tester.tap(find.widgetWithText(ElevatedButton, 'بحث'));
+        await tester.pumpAndSettle();
+        expect(find.text('لا توجد نتائج'), findsOneWidget);
+        expect(notice, findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },

@@ -14,6 +14,11 @@ import '../services/favourite_details_service.dart';
 
 /// ViewModel for hadith search functionality.
 class SearchViewModel extends ChangeNotifier {
+  static final _nonArabicLetter = RegExp(
+    r'(?!\p{Script_Extensions=Arabic})\p{L}',
+    unicode: true,
+  );
+
   SearchViewModel() {
     _db.addListener(_refreshFavouriteIds);
   }
@@ -213,6 +218,8 @@ class SearchViewModel extends ChangeNotifier {
   bool get isLoadingMore => _isLoadingMore;
   bool get hasMoreResults => _hasMoreResults;
   String? get errorMessage => _errorMessage;
+  bool get submittedQueryHasNonArabicLetters =>
+      _nonArabicLetter.hasMatch(_currentParams?.keyword ?? '');
   bool get isEmpty => _results.isEmpty && !_isLoading;
   bool get hasResults => _results.isNotEmpty;
 
