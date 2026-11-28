@@ -13,7 +13,7 @@ class SearchParams {
   SearchParams({
     required this.keyword,
     this.page = 1,
-    this.searchWay = SearchWay.anyWord,
+    this.searchWay = SearchWay.defaultMethod,
     this.searchRange = SearchRange.all,
     Map<SearchFilter, List<SearchOption>> filters = const {},
     Map<SearchFilter, List<SearchOption>> exclusions = const {},
@@ -76,6 +76,7 @@ class SearchWay extends SearchOption {
   static const anyWord = SearchWay('a', 'أي كلمة');
   static const allWords = SearchWay('w', 'جميع الكلمات');
   static const exactMatch = SearchWay('p', 'بحث مطابق');
+  static const defaultMethod = allWords;
   static const _legacyValues = [anyWord, allWords, exactMatch];
 
   @override
@@ -88,7 +89,7 @@ class SearchWay extends SearchOption {
   static SearchWay fromArabic(String name) {
     return _legacyValues.firstWhere(
       (e) => e.arabicName == name,
-      orElse: () => SearchWay.anyWord,
+      orElse: () => defaultMethod,
     );
   }
 }

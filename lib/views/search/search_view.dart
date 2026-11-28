@@ -284,7 +284,7 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
                 if (value != null) vm.setSearchWay(value);
               },
               itemLabel: (value) => value.label(context.l10n),
-              isDefault: vm.searchWay == SearchWay.anyWord,
+              isDefault: vm.searchWay == SearchWay.defaultMethod,
             ),
             _buildCatalogField(SearchFilter.grade, vm),
             _buildDropdownRow(

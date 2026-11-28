@@ -170,7 +170,7 @@ void main() {
       () async {
         await vm.preloadCatalogs();
         expect(calls, 1);
-        expect(vm.searchWays, [SearchWay.anyWord]);
+        expect(vm.searchWays, [SearchWay.allWords]);
         expect(vm.searchRanges, [SearchRange.all]);
       },
       () => MockClient((_) async {

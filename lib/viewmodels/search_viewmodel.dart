@@ -103,7 +103,7 @@ class SearchViewModel extends ChangeNotifier {
       localizedActiveFilters(AppLocalizationsAr());
 
   List<String> localizedActiveFilters(AppLocalizations l) => [
-    if (_searchWay != SearchWay.anyWord) _searchWay.label(l),
+    if (_searchWay != SearchWay.defaultMethod) _searchWay.label(l),
     if (_searchRange != SearchRange.all) _searchRange.label(l),
     if (_specialist) l.specialists,
     for (final filter in SearchFilter.values)
@@ -207,7 +207,7 @@ class SearchViewModel extends ChangeNotifier {
 
   // Advanced search state
   bool _isAdvancedSearchOpen = false;
-  SearchWay _searchWay = SearchWay.anyWord;
+  SearchWay _searchWay = SearchWay.defaultMethod;
   SearchRange _searchRange = SearchRange.all;
   String _excludedWords = '';
   bool _saveAdvancedSettings = true;
@@ -249,8 +249,25 @@ class SearchViewModel extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('searchQuery');
     await prefs.remove('recentSearches');
+    await _migrateSearchMethodDefault(prefs);
     _preferences = prefs;
     if (!_disposed) _restoreAdvancedPrefs(prefs);
+  }
+
+  Future<void> _migrateSearchMethodDefault(SharedPreferences prefs) async {
+    const migrationKey = 'searchWay.allWordsDefaultMigrated';
+    if (prefs.getBool(migrationKey) == true) return;
+
+    final savedCode = prefs.getString('searchWay.code');
+    final usedOldDefault = savedCode == null
+        ? prefs.getString('searchWay') == SearchWay.anyWord.arabicName
+        : savedCode == SearchWay.anyWord.apiCode;
+    if (usedOldDefault) {
+      final method = SearchWay.defaultMethod;
+      if (!await prefs.setString('searchWay', method.arabicName)) return;
+      if (!await prefs.setString('searchWay.code', method.apiCode)) return;
+    }
+    await prefs.setBool(migrationKey, true);
   }
 
   void _restoreAdvancedPrefs(SharedPreferences prefs) {
@@ -385,7 +402,7 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   void _resetFilters() {
-    _searchWay = SearchWay.anyWord;
+    _searchWay = SearchWay.defaultMethod;
     _searchRange = SearchRange.all;
     _filters.clear();
     _exclusions.clear();

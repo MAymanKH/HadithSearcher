@@ -48,6 +48,7 @@ void main() {
         () => MockClient((request) async {
           requests++;
           final query = request.url.queryParametersAll;
+          expect(query['st'], ['w']);
           expect(query['specialist'], ['true']);
           expect(query['s[]'], ['3088', '6216']);
           expect(query['d[]'], ['1', '2']);
@@ -65,6 +66,7 @@ void main() {
         }),
       );
       expect(requests, 2);
+      expect(SearchParams(keyword: 'حديث').toQueryParams()['st'], 'w');
       expect(restored.activeFilters, isEmpty);
     },
   );
@@ -73,6 +75,7 @@ void main() {
     'saved single filters migrate and disabling save removes new selections',
     () async {
       SharedPreferences.setMockInitialValues({
+        'searchWay': 'بحث مطابق',
         'searchGrade': 'أحاديث صحيحة',
         'searchBook': '6216',
         'searchBook.label': 'صحيح البخاري',
@@ -80,6 +83,7 @@ void main() {
       final vm = SearchViewModel();
       addTearDown(vm.dispose);
       await vm.init();
+      expect(vm.searchWay, SearchWay.exactMatch);
       expect(vm.selectedOptions(SearchFilter.grade).single.apiCode, '1');
       expect(vm.selectedOptions(SearchFilter.book).single.apiCode, '6216');
       vm.setSpecialist(true);
@@ -91,13 +95,45 @@ void main() {
       await vm.setSaveAdvancedSettings(false);
       expect(prefs.containsKey('searchFilters'), isFalse);
       expect(prefs.containsKey('searchSpecialist'), isFalse);
+      vm.resetFilters();
+      expect(vm.searchWay, SearchWay.allWords);
       final restored = SearchViewModel();
       addTearDown(restored.dispose);
       await restored.init();
+      expect(restored.searchWay, SearchWay.allWords);
       expect(restored.specialist, isFalse);
       expect(restored.activeFilters, isEmpty);
     },
   );
+
+  for (final hasSavedCode in [false, true]) {
+    test(
+      'migrates the old search default once (saved code: $hasSavedCode)',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'searchWay': SearchWay.anyWord.arabicName,
+          if (hasSavedCode) 'searchWay.code': SearchWay.anyWord.apiCode,
+          'searchSpecialist': true,
+        });
+        final upgraded = SearchViewModel();
+        addTearDown(upgraded.dispose);
+        await upgraded.init();
+        expect(upgraded.searchWay, SearchWay.allWords);
+        expect(upgraded.specialist, isTrue);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('searchWay'), SearchWay.allWords.arabicName);
+        expect(prefs.getString('searchWay.code'), SearchWay.allWords.apiCode);
+        upgraded.setSearchWay(SearchWay.anyWord);
+        await upgraded.saveAdvancedPrefs();
+
+        final reopened = SearchViewModel();
+        addTearDown(reopened.dispose);
+        await reopened.init();
+        expect(reopened.searchWay, SearchWay.anyWord);
+      },
+    );
+  }
 
   test(
     'request filters are immutable snapshots and all uses the zero sentinel',

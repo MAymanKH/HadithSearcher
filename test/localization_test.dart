@@ -162,10 +162,10 @@ void main() {
       expect(find.text('Search'), findsWidgets);
       await tester.tap(find.widgetWithText(TextButton, 'Filters'));
       await tester.pumpAndSettle();
-      expect(find.text('Any word'), findsOneWidget);
+      expect(find.text('All words'), findsOneWidget);
       expect(find.text('All grades'), findsOneWidget);
-      await tester.ensureVisible(find.text('Any word'));
-      await tester.tap(find.text('Any word'));
+      await tester.ensureVisible(find.text('All words'));
+      await tester.tap(find.text('All words'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Exact match').last);
       await tester.pumpAndSettle();
