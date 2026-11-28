@@ -148,8 +148,11 @@ void main() {
           .widgetList<SelectableText>(find.byType(SelectableText))
           .take(3)
           .map((text) => text.data ?? text.textSpan!.toPlainText())
-          .join('\n\n');
-      expect(hadith.citation.cardText(hadith.text, context.l10n), visible);
+          .toList();
+      expect(
+        hadith.citation.cardText(hadith.text, context.l10n),
+        '${visible[0]}\n\n${visible[1]}\n${visible[2]}',
+      );
     });
   }
 
