@@ -513,24 +513,20 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
     if (vm.errorMessage != null && vm.errorMessage != 'emptySearch') {
       IconData icon;
       String title;
-      String description;
 
-      if (vm.errorMessage == 'noResults') {
+      final hasNoResults = vm.errorMessage == 'noResults';
+      if (hasNoResults) {
         icon = Icons.search_off_rounded;
         title = context.l10n.noResults;
-        description = context.l10n.searchNoResultsHelp;
       } else if (vm.errorMessage!.contains('خطأ بالإتصال')) {
         icon = Icons.wifi_off_rounded;
         title = context.l10n.connectionError;
-        description = context.l10n.connectionHelp;
       } else if (vm.errorMessage!.contains('نفذ الوقت')) {
         icon = Icons.timer_off_rounded;
         title = context.l10n.timeout;
-        description = context.l10n.timeoutHelp;
       } else {
         icon = Icons.error_outline_rounded;
         title = localizedError(vm.errorMessage!, context.l10n);
-        description = context.l10n.tryAgain;
       }
 
       return Expanded(
@@ -554,17 +550,8 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  description,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                if (vm.submittedQueryHasNonArabicLetters) ...[
-                  const SizedBox(height: 8),
+                if (hasNoResults && vm.submittedQueryHasNonArabicLetters) ...[
+                  const SizedBox(height: 10),
                   Text(
                     context.l10n.arabicOnlySearchNotice,
                     style: TextStyle(

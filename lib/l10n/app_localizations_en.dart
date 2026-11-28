@@ -150,9 +150,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noResultsHelp => 'Try different words or filters';
 
   @override
-  String get searchNoResultsHelp => 'Try different words or filters';
-
-  @override
   String get arabicOnlySearchNotice => 'Search currently supports Arabic only.';
 
   @override

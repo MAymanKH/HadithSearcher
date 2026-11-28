@@ -810,14 +810,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('لا توجد نتائج'), findsOneWidget);
         expect(notice, findsOneWidget);
-        expect(
-          tester.getTopLeft(notice).dy,
-          greaterThan(
-            tester
-                .getBottomLeft(find.text('جرب استخدام كلمات أو إعدادات أخرى'))
-                .dy,
-          ),
-        );
+        expect(find.text('جرب استخدام كلمات أو إعدادات أخرى'), findsNothing);
 
         await tester.tap(find.widgetWithText(ElevatedButton, 'بحث'));
         await tester.pumpAndSettle();
@@ -833,4 +826,40 @@ void main() {
       ),
     );
   });
+
+  testWidgets(
+    'a connection error shows its title and retry without help text',
+    (tester) async {
+      await http.runWithClient(
+        () async {
+          await mount(tester, width: 400);
+          await tester.tap(find.byType(TextField));
+          await tester.enterText(find.byType(TextField), 'prayer');
+          await tester.tap(find.widgetWithText(ElevatedButton, 'بحث'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('خطأ بالإتصال بالإنترنت'), findsOneWidget);
+          expect(
+            find.widgetWithText(ElevatedButton, 'أعد المحاولة'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('تأكد من إتصالك بالإنترنت وأعد المحاولة'),
+            findsNothing,
+          );
+          expect(
+            find.text('يدعم البحث حاليًا اللغة العربية فقط.'),
+            findsNothing,
+          );
+          await tester.pumpWidget(const SizedBox());
+        },
+        () => MockClient((request) async {
+          if (request.url.path.startsWith('/v1/data/')) {
+            return http.Response('[]', 200);
+          }
+          throw http.ClientException('Offline', request.url);
+        }),
+      );
+    },
+  );
 }

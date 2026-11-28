@@ -147,9 +147,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noResultsHelp => 'استخدم كلمات أو إعدادات أخرى';
 
   @override
-  String get searchNoResultsHelp => 'جرب استخدام كلمات أو إعدادات أخرى';
-
-  @override
   String get arabicOnlySearchNotice => 'يدعم البحث حاليًا اللغة العربية فقط.';
 
   @override

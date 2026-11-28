@@ -368,12 +368,6 @@ abstract class AppLocalizations {
   /// **'Try different words or filters'**
   String get noResultsHelp;
 
-  /// No description provided for @searchNoResultsHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Try different words or filters'**
-  String get searchNoResultsHelp;
-
   /// No description provided for @arabicOnlySearchNotice.
   ///
   /// In en, this message translates to:
