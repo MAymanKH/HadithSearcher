@@ -10,6 +10,7 @@ import 'package:hadithsearcher/viewmodels/settings_viewmodel.dart';
 import 'package:hadithsearcher/views/about/about_view.dart';
 import 'package:hadithsearcher/views/welcome/welcome_view.dart';
 import 'package:hadithsearcher/widgets/hadith_reading_sheet.dart';
+import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +63,40 @@ void main() {
     expect(await updates.check(), isEmpty);
     expect(updates.failed, true);
     expect(backend.reports, ['updates.play.check']);
+  });
+
+  test('F-Droid gateway timeout preserves the GitHub update', () async {
+    var fdroidRequests = 0;
+    final updates = UpdateService(
+      channel: UpdateChannel.foss,
+      packageInfo: () async => PackageInfo(
+        appName: 'Hadith Searcher',
+        packageName: UpdateService.packageName,
+        version: '3.0.7',
+        buildNumber: '261',
+      ),
+      supportedAbis: () async => ['arm64-v8a'],
+      get: (url) async {
+        if (url.host == 'f-droid.org') {
+          fdroidRequests++;
+          return http.Response('', 504);
+        }
+        return http.Response('''{
+          "draft": false,
+          "prerelease": false,
+          "tag_name": "3.0.8",
+          "assets": [{
+            "state": "uploaded",
+            "name": "HadithSearcher-3.0.8+271-foss-arm64-v8a.apk"
+          }]
+        }''', 200);
+      },
+    );
+    addTearDown(updates.dispose);
+    expect((await updates.check()).single.source, UpdateSource.github);
+    expect(fdroidRequests, 2);
+    expect(updates.failed, isTrue);
+    expect(backend.reports, isEmpty);
   });
 
   test(

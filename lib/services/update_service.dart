@@ -7,9 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'retry_get.dart';
-import 'telemetry/telemetry_service.dart';
 import 'settings_service.dart';
+import 'telemetry/telemetry_service.dart';
 
 enum UpdateChannel { play, foss }
 
@@ -188,6 +189,12 @@ class UpdateService extends ChangeNotifier {
         return null;
       }
       failed = true;
+      // The F-Droid gateway can time out even after the HTTP retry.
+      if (source == UpdateSource.fdroid &&
+          error is _UpdateHttpFailure &&
+          error.statusCode == 504) {
+        return null;
+      }
       TelemetryService.report(
         error,
         stack,
@@ -195,7 +202,10 @@ class UpdateService extends ChangeNotifier {
         details: {
           'automatic': automatic,
           'duration_ms': elapsed.elapsedMilliseconds,
-          if (error is _UpdateHttpFailure) ...error.details,
+          if (error is _UpdateHttpFailure) ...{
+            'status_code': error.statusCode,
+            ...error.details,
+          },
         },
       );
       return null;
@@ -275,9 +285,8 @@ class UpdateService extends ChangeNotifier {
       throw const _MissingListing();
     }
     if (response.statusCode != 200) {
-      throw _UpdateHttpFailure({
+      throw _UpdateHttpFailure(response.statusCode, {
         'host': url.host,
-        'status_code': response.statusCode,
         if (response.headers['x-github-request-id'] case final String id)
           'github_request_id': id,
         if (response.headers['x-ratelimit-remaining'] case final String value)
@@ -295,7 +304,8 @@ class _MissingListing implements Exception {
 }
 
 class _UpdateHttpFailure implements Exception {
-  const _UpdateHttpFailure(this.details);
+  const _UpdateHttpFailure(this.statusCode, this.details);
 
+  final int statusCode;
   final Map<String, Object> details;
 }
