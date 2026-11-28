@@ -86,8 +86,10 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
   }
 
   void _loadNearEnd() {
-    if (scrollController.hasClients &&
-        scrollController.position.extentAfter < 500) {
+    final position = activeScrollPosition;
+    if (position != null &&
+        position.hasContentDimensions &&
+        position.extentAfter < 500) {
       context.read<SearchViewModel>().loadMore();
     }
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../l10n/localization.dart';
 import 'package:flutter/rendering.dart';
+
+import '../l10n/localization.dart';
 
 const _directionScrollThreshold = 100.0;
 
@@ -91,9 +92,14 @@ class _BackToTopButtonState extends State<BackToTopButton> {
 mixin ScrollToTopMixin<T extends StatefulWidget> on State<T> {
   late ScrollController scrollController;
   bool showBackToTopButton = false;
+  ScrollPosition? _previousPosition;
   double _previousOffset = 0;
   double _upwardScrollDistance = 0;
   double _downwardScrollDistance = 0;
+
+  // A loading fade can keep the outgoing list attached behind its replacement.
+  ScrollPosition? get activeScrollPosition =>
+      scrollController.positions.lastOrNull;
 
   void initScrollController() {
     scrollController = ScrollController()..addListener(_scrollListener);
@@ -105,10 +111,20 @@ mixin ScrollToTopMixin<T extends StatefulWidget> on State<T> {
   }
 
   void _scrollListener() {
-    final offset = scrollController.offset;
-    final direction = scrollController.position.userScrollDirection;
+    final position = activeScrollPosition;
+    if (position == null || !position.hasPixels) return;
+    final offset = position.pixels;
+    final direction = position.userScrollDirection;
+    if (position == _previousPosition && offset == _previousOffset) return;
 
     setState(() {
+      if (position != _previousPosition) {
+        _previousPosition = position;
+        _previousOffset = offset;
+        _upwardScrollDistance = 0;
+        _downwardScrollDistance = 0;
+        showBackToTopButton = false;
+      }
       if (offset >= 800) {
         if (direction == ScrollDirection.reverse) {
           _upwardScrollDistance = 0;
@@ -136,7 +152,7 @@ mixin ScrollToTopMixin<T extends StatefulWidget> on State<T> {
   }
 
   void scrollToTop() {
-    scrollController.animateTo(
+    activeScrollPosition?.animateTo(
       0,
       duration: const Duration(milliseconds: 500),
       curve: Curves.linear,
