@@ -13,20 +13,26 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private var sharedTextChannel: MethodChannel? = null
-    private var pendingSharedText: String? = null
+    private var pendingSharedText: Map<String, Any>? = null
     private var shareListenerReady = false
     private var replayPlatform: ReplayPlatform? = null
 
     private fun receiveSharedText(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()
-        if (text.isNullOrEmpty()) return
-        if (shareListenerReady) {
-            sharedTextChannel?.invokeMethod("sharedText", text)
-        } else {
-            pendingSharedText = text
+        if (intent?.type != "text/plain") return
+        val extra = when (intent.action) {
+            Intent.ACTION_SEND -> Intent.EXTRA_TEXT
+            Intent.ACTION_PROCESS_TEXT -> Intent.EXTRA_PROCESS_TEXT
+            else -> return
         }
-        intent.removeExtra(Intent.EXTRA_TEXT)
+        val text = intent.getCharSequenceExtra(extra)?.toString()?.trim()
+        if (text.isNullOrEmpty()) return
+        val sharedText = mapOf("text" to text, "autoSearch" to (extra == Intent.EXTRA_PROCESS_TEXT))
+        if (shareListenerReady) {
+            sharedTextChannel?.invokeMethod("sharedText", sharedText)
+        } else {
+            pendingSharedText = sharedText
+        }
+        intent.removeExtra(extra)
     }
 
     override fun onNewIntent(intent: Intent) {

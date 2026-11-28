@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/localization.dart';
 import '../services/telemetry/telemetry_service.dart';
 import '../services/shared_text_service.dart';
@@ -20,7 +21,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _currentIndex;
 
-  String? _sharedText;
+  SharedText? _sharedText;
   int _shareRevision = 0;
 
   @override

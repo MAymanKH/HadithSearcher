@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+
 import '../../l10n/localization.dart';
 import '../../widgets/app_bar_back_button.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,6 +12,7 @@ import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_input_button.dart';
 import '../../models/search_params.dart';
 import '../../models/search_option.dart';
+import '../../services/shared_text_service.dart';
 import '../../widgets/search_option_picker.dart';
 import '../../viewmodels/search_viewmodel.dart';
 import '../../widgets/back_to_top_button.dart';
@@ -17,7 +20,7 @@ import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/hadith_card.dart';
 
 class SearchView extends StatefulWidget {
-  final String? sharedText;
+  final SharedText? sharedText;
   final int shareRevision;
   const SearchView({super.key, this.sharedText, this.shareRevision = 0});
 
@@ -30,6 +33,7 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
   final _textController = TextEditingController();
   final _searchFocusNode = _SearchFocusNode();
   final _excludedWordsController = TextEditingController();
+  bool _readyForSharedText = false;
 
   @override
   void initState() {
@@ -37,33 +41,48 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
     initScrollController();
     scrollController.addListener(_loadNearEnd);
 
-    // Initialize ViewModel and sync text controllers
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       final vm = context.read<SearchViewModel>();
       await vm.init();
       if (!mounted) return;
-      if (mounted) {
-        if (widget.sharedText != null) {
-          vm.prepareSharedSearch(widget.sharedText!, widget.shareRevision);
-        }
-        _textController.text = vm.searchQuery;
-        _excludedWordsController.text = vm.excludedWords;
-      }
+      _readyForSharedText = true;
+      _acceptSharedText(vm);
+      _textController.text = vm.searchQuery;
+      _excludedWordsController.text = vm.excludedWords;
     });
   }
 
   @override
   void didUpdateWidget(SearchView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.shareRevision != oldWidget.shareRevision &&
-        widget.sharedText != null) {
+    if (_readyForSharedText &&
+        widget.shareRevision != oldWidget.shareRevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final vm = context.read<SearchViewModel>();
-        vm.prepareSharedSearch(widget.sharedText!, widget.shareRevision);
+        if (!_acceptSharedText(vm)) return;
         _textController.text = vm.searchQuery;
+        _excludedWordsController.text = vm.excludedWords;
       });
     }
+  }
+
+  bool _acceptSharedText(SearchViewModel vm) {
+    final sharedText = widget.sharedText;
+    if (sharedText == null ||
+        !vm.acceptSharedText(
+          sharedText.text,
+          widget.shareRevision,
+          autoSearch: sharedText.autoSearch,
+        )) {
+      return false;
+    }
+    if (sharedText.autoSearch) {
+      FocusScope.of(context).unfocus();
+      hideBackToTopButton();
+    }
+    return true;
   }
 
   void _loadNearEnd() {

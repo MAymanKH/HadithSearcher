@@ -1,37 +1,48 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+typedef SharedText = ({String text, bool autoSearch});
+
 class SharedTextService extends ChangeNotifier {
   static final instance = SharedTextService._();
   SharedTextService._();
   static const channel = MethodChannel('hadithsearcher/shared_text');
-  String? _pending;
+  SharedText? _pending;
   int _revision = 0;
   int get revision => _revision;
 
   Future<void> initialize() async {
     channel.setMethodCallHandler((call) async {
-      if (call.method == 'sharedText') _receive(call.arguments as String?);
+      if (call.method == 'sharedText') _receive(call.arguments);
     });
     try {
       final revision = _revision;
-      final initialText = await channel.invokeMethod<String>(
+      final initialText = await channel.invokeMethod<Object>(
         'consumeSharedText',
       );
       if (revision == _revision) _receive(initialText);
     } on MissingPluginException {
-      // Incoming Android shares are unavailable on other platforms.
+      // Incoming Android text is unavailable on other platforms.
     }
   }
 
-  void _receive(String? text) {
-    if (text == null || text.trim().isEmpty) return;
-    _pending = text.trim();
+  void _receive(Object? message) {
+    final incoming = switch (message) {
+      // Older Android builds deliver editable shares as a plain string.
+      String text => (text: text.trim(), autoSearch: false),
+      {'text': String text, 'autoSearch': bool autoSearch} => (
+        text: text.trim(),
+        autoSearch: autoSearch,
+      ),
+      _ => null,
+    };
+    if (incoming == null || incoming.text.isEmpty) return;
+    _pending = incoming;
     _revision++;
     notifyListeners();
   }
 
-  String? takePendingText() {
+  SharedText? takePendingText() {
     final text = _pending;
     _pending = null;
     return text;

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../l10n/localization.dart';
 import '../l10n/app_localizations_ar.dart';
 import '../models/hadith.dart';
@@ -36,7 +38,8 @@ class SearchViewModel extends ChangeNotifier {
   SearchParams? _currentParams;
   int _searchGeneration = 0;
   int _lastShareRevision = 0;
-  bool _initialized = false;
+  Future<void>? _advancedPrefsInitialization;
+  SharedPreferences? _preferences;
   bool _disposed = false;
   final _catalogs = FilterCatalogService();
   Future<void>? _catalogPreload;
@@ -234,26 +237,27 @@ class SearchViewModel extends ChangeNotifier {
 
   /// Initialize by loading saved preferences.
   Future<void> init() async {
-    if (!_initialized) {
-      await _loadAdvancedPrefs();
-      _initialized = true;
+    if (_preferences == null) {
+      await (_advancedPrefsInitialization ??= _loadAdvancedPrefs());
     }
     await _loadFavouriteIds();
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   /// Load saved advanced search preferences.
   Future<void> _loadAdvancedPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-
-    _showActiveFilters = prefs.getBool('showActiveFilters') ?? true;
-    _saveAdvancedSettings = prefs.getBool('advancedSaveCheckbox') ?? true;
     await prefs.remove('searchQuery');
     await prefs.remove('recentSearches');
-    if (!_saveAdvancedSettings) {
-      notifyListeners();
-      return;
-    }
+    _preferences = prefs;
+    if (!_disposed) _restoreAdvancedPrefs(prefs);
+  }
+
+  void _restoreAdvancedPrefs(SharedPreferences prefs) {
+    _resetFilters();
+    _showActiveFilters = prefs.getBool('showActiveFilters') ?? true;
+    _saveAdvancedSettings = prefs.getBool('advancedSaveCheckbox') ?? true;
+    if (!_saveAdvancedSettings) return;
 
     final wayCode = prefs.getString('searchWay.code');
     final rangeCode = prefs.getString('searchRange.code');
@@ -325,7 +329,6 @@ class SearchViewModel extends ChangeNotifier {
       }
     }
     _excludedWords = prefs.getString('searchExcludedWords') ?? '';
-    notifyListeners();
   }
 
   // Only used to migrate label-only preferences from releases before API catalogs.
@@ -377,17 +380,21 @@ class SearchViewModel extends ChangeNotifier {
   ) => _catalogs.load(filter);
 
   void resetFilters() {
+    _resetFilters();
+    notifyListeners();
+  }
+
+  void _resetFilters() {
     _searchWay = SearchWay.anyWord;
     _searchRange = SearchRange.all;
     _filters.clear();
     _exclusions.clear();
     _specialist = false;
     _excludedWords = '';
-    notifyListeners();
   }
 
-  void prepareSharedSearch(String text, int revision) {
-    if (revision == _lastShareRevision) return;
+  bool acceptSharedText(String text, int revision, {required bool autoSearch}) {
+    if (revision == _lastShareRevision) return false;
     _lastShareRevision = revision;
     _searchGeneration++;
     _searchQuery = text;
@@ -397,7 +404,13 @@ class SearchViewModel extends ChangeNotifier {
     _isLoading = false;
     _isLoadingMore = false;
     _isAdvancedSearchOpen = false;
-    notifyListeners();
+    if (autoSearch) {
+      _restoreAdvancedPrefs(_preferences!);
+      unawaited(search(text));
+    } else {
+      notifyListeners();
+    }
+    return true;
   }
 
   /// Load favourite hadith IDs for checking.
