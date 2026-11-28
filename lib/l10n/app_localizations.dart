@@ -929,7 +929,7 @@ abstract class AppLocalizations {
   /// No description provided for @language.
   ///
   /// In en, this message translates to:
-  /// **'Language'**
+  /// **'Language / اللغة'**
   String get language;
 
   /// No description provided for @welcomeTitle.

@@ -187,11 +187,13 @@ void main() {
       expect(find.text('Search'), findsWidgets);
       await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();
+      expect(find.text('Language / اللغة'), findsOneWidget);
       await tester.tap(find.byKey(const Key('language-selector')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('العربية').last);
       await tester.pumpAndSettle();
       expect(find.text('الإعدادات'), findsWidgets);
+      expect(find.text('اللغة / Language'), findsOneWidget);
       expect(prefs.getString('language'), 'ar');
       expect(
         Directionality.of(tester.element(find.byType(MainShell))),

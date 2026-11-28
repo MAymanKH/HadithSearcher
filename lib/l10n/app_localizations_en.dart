@@ -437,7 +437,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get licenses => 'Library and font licenses';
 
   @override
-  String get language => 'Language';
+  String get language => 'Language / اللغة';
 
   @override
   String get welcomeTitle => 'Welcome to Hadith Searcher';

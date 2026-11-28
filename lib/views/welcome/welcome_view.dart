@@ -91,11 +91,7 @@ class _WelcomeViewState extends State<WelcomeView> {
                     const SizedBox(height: 24),
                     AbsorbPointer(
                       absorbing: _saving,
-                      child: AppearancePreferences(
-                        languageTitle: l.localeName == 'ar'
-                            ? 'اللغة / Language'
-                            : 'Language / اللغة',
-                      ),
+                      child: const AppearancePreferences(),
                     ),
                     const SizedBox(height: 16),
                     _content(

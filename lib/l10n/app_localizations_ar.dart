@@ -432,7 +432,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get licenses => 'تراخيص المكتبات والخطوط';
 
   @override
-  String get language => 'اللغة';
+  String get language => 'اللغة / Language';
 
   @override
   String get welcomeTitle => 'مرحباً بك في Hadith Searcher';

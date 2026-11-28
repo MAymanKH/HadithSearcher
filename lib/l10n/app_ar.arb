@@ -138,7 +138,7 @@
   "website": "الموقع",
   "email": "البريد",
   "licenses": "تراخيص المكتبات والخطوط",
-  "language": "اللغة",
+  "language": "اللغة / Language",
   "welcomeTitle": "مرحباً بك في Hadith Searcher",
   "welcomeDescription": "اختر اللغة والمظهر، وغيّرهما متى شئت.",
   "apiLanguageNotice": "تبقى الأحاديث ومحتويات المصدر باللغة العربية.",
