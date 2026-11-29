@@ -39,6 +39,8 @@ class SearchViewModel extends ChangeNotifier {
   int _searchGeneration = 0;
   int _lastShareRevision = 0;
   Future<void>? _advancedPrefsInitialization;
+  Future<void>? _savingAdvancedPrefs;
+  bool _advancedPrefsDirty = false;
   SharedPreferences? _preferences;
   bool _disposed = false;
   final _catalogs = FilterCatalogService();
@@ -462,6 +464,7 @@ class SearchViewModel extends ChangeNotifier {
     _results = [];
     _hasMoreResults = true;
     notifyListeners();
+    Future<void>? compactionSave;
     for (final filter in SearchFilter.values) {
       final selected = selectedOptions(filter);
       if (filter.exclusionQueryKey == null || selected.length < 100) continue;
@@ -482,19 +485,20 @@ class SearchViewModel extends ChangeNotifier {
                 .where((option) => !codes.contains(option.apiCode))
                 .toList(),
           );
-          await saveAdvancedPrefs();
+          compactionSave = saveAdvancedPrefs();
         }
       }
     }
     if (generation != _searchGeneration) return;
     _currentParams = _params(keyword);
+    final favourites = _loadFavouriteIds();
     final result = await _loadMatchingPage(_currentParams!, generation);
     if (generation != _searchGeneration || result == null) return;
 
     if (result.isSuccess) {
       _results = result.data!;
       _hasMoreResults = result.hasNextPage ?? false;
-      await _loadFavouriteIds();
+      await favourites;
       if (generation != _searchGeneration) return;
 
       if (_results.isEmpty) {
@@ -502,6 +506,11 @@ class SearchViewModel extends ChangeNotifier {
       }
     } else {
       _errorMessage = result.error!.arabicTitle;
+    }
+
+    if (compactionSave != null) {
+      await compactionSave;
+      if (generation != _searchGeneration) return;
     }
 
     _isLoading = false;
@@ -638,10 +647,62 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   /// Save advanced search settings if enabled.
-  Future<void> saveAdvancedPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('advancedSaveCheckbox', _saveAdvancedSettings);
-    for (final key in [
+  ///
+  /// Concurrent calls are serialized and coalesced so rapid background saves
+  /// never interleave or overwrite newer state with older values.
+  Future<void> saveAdvancedPrefs() {
+    _advancedPrefsDirty = true;
+    return _savingAdvancedPrefs ??= _drainAdvancedPrefsSaves().whenComplete(
+      () => _savingAdvancedPrefs = null,
+    );
+  }
+
+  Future<void> _drainAdvancedPrefsSaves() async {
+    final prefs = _preferences ??= await SharedPreferences.getInstance();
+    while (_advancedPrefsDirty) {
+      _advancedPrefsDirty = false;
+      await _writeAdvancedPrefs(prefs);
+    }
+  }
+
+  Future<void> _writeAdvancedPrefs(SharedPreferences prefs) async {
+    Future<void> setBoolIfChanged(String key, bool value) async {
+      if (prefs.get(key) != value) await prefs.setBool(key, value);
+    }
+
+    Future<void> setStringIfChanged(String key, String value) async {
+      if (prefs.get(key) != value) await prefs.setString(key, value);
+    }
+
+    Future<void> removeIfPresent(String key) async {
+      if (prefs.containsKey(key)) await prefs.remove(key);
+    }
+
+    final saveEnabled = _saveAdvancedSettings;
+    final searchWay = _searchWay;
+    final searchRange = _searchRange;
+    final specialist = _specialist;
+    final excludedWords = _excludedWords;
+    final filtersJson = saveEnabled
+        ? jsonEncode({
+            for (final entry in _filters.entries)
+              entry.key.name: entry.value
+                  .map((option) => option.toJson())
+                  .toList(),
+          })
+        : null;
+    final exclusionsJson = saveEnabled
+        ? jsonEncode({
+            for (final entry in _exclusions.entries)
+              if (entry.value.isNotEmpty)
+                entry.key.name: entry.value
+                    .map((option) => option.toJson())
+                    .toList(),
+          })
+        : null;
+
+    await setBoolIfChanged('advancedSaveCheckbox', saveEnabled);
+    for (final key in const [
       'searchGrade',
       'searchMohdith',
       'searchMohdith.label',
@@ -650,10 +711,10 @@ class SearchViewModel extends ChangeNotifier {
       'searchRawi',
       'searchRawi.label',
     ]) {
-      await prefs.remove(key);
+      await removeIfPresent(key);
     }
-    if (!_saveAdvancedSettings) {
-      for (final key in [
+    if (!saveEnabled) {
+      for (final key in const [
         'searchWay',
         'searchWay.code',
         'searchRange',
@@ -663,33 +724,18 @@ class SearchViewModel extends ChangeNotifier {
         'searchSpecialist',
         'searchExcludedWords',
       ]) {
-        await prefs.remove(key);
+        await removeIfPresent(key);
       }
       return;
     }
-    await prefs.setString('searchWay.code', _searchWay.apiCode);
-    await prefs.setString('searchRange.code', _searchRange.apiCode);
-    await prefs.setString('searchWay', _searchWay.arabicName);
-    await prefs.setString('searchRange', _searchRange.arabicName);
-    await prefs.setBool('searchSpecialist', _specialist);
-    await prefs.setString(
-      'searchFilters',
-      jsonEncode({
-        for (final entry in _filters.entries)
-          entry.key.name: entry.value.map((option) => option.toJson()).toList(),
-      }),
-    );
-    await prefs.setString(
-      'searchFilterExclusions',
-      jsonEncode({
-        for (final entry in _exclusions.entries)
-          if (entry.value.isNotEmpty)
-            entry.key.name: entry.value
-                .map((option) => option.toJson())
-                .toList(),
-      }),
-    );
-    await prefs.setString('searchExcludedWords', _excludedWords);
+    await setStringIfChanged('searchWay.code', searchWay.apiCode);
+    await setStringIfChanged('searchRange.code', searchRange.apiCode);
+    await setStringIfChanged('searchWay', searchWay.arabicName);
+    await setStringIfChanged('searchRange', searchRange.arabicName);
+    await setBoolIfChanged('searchSpecialist', specialist);
+    await setStringIfChanged('searchFilters', filtersJson!);
+    await setStringIfChanged('searchFilterExclusions', exclusionsJson!);
+    await setStringIfChanged('searchExcludedWords', excludedWords);
   }
 
   @override

@@ -58,8 +58,7 @@ class SimilarHadithViewModel extends ChangeNotifier {
     _results = [];
     notifyListeners();
 
-    await _loadFavouriteIds();
-    if (_disposed || generation != _requestGeneration) return;
+    final favourites = _loadFavouriteIds();
     final ApiResult<List<Hadith>> result;
     if (alternate) {
       final alternative = await _api.getAlternateHadith(hadithId);
@@ -74,6 +73,8 @@ class SimilarHadithViewModel extends ChangeNotifier {
     if (_disposed || generation != _requestGeneration) return;
 
     if (result.isSuccess) {
+      await favourites;
+      if (_disposed || generation != _requestGeneration) return;
       _results = result.data!;
       if (_results.isEmpty) {
         _errorMessage = 'noSimilar';

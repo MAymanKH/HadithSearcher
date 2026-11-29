@@ -104,13 +104,13 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
     super.dispose();
   }
 
-  Future<void> _onSearch() async {
+  Future<void> _onSearch({bool savePrefs = true}) async {
     FocusScope.of(context).unfocus();
     final vm = context.read<SearchViewModel>();
     hideBackToTopButton();
     vm.closeAdvancedSearch();
     vm.setSearchQuery(_textController.text);
-    await vm.saveAdvancedPrefs();
+    if (savePrefs) unawaited(vm.saveAdvancedPrefs());
     await vm.search(_textController.text);
 
     if (vm.errorMessage == 'emptySearch' && mounted) {
@@ -168,12 +168,12 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
               if (vm.isAdvancedSearchOpen) {
                 // Closing the panel - check if settings changed
                 final hasChanged = vm.hasSettingsChanged();
-                await vm.saveAdvancedPrefs();
+                unawaited(vm.saveAdvancedPrefs());
                 vm.toggleAdvancedSearch();
 
                 // If settings changed and there's a search query, re-search
                 if (hasChanged && _textController.text.trim().isNotEmpty) {
-                  await _onSearch();
+                  await _onSearch(savePrefs: false);
                 }
               } else {
                 // Opening the panel
@@ -323,8 +323,10 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
   Future<void> _clearFilters(SearchViewModel vm) async {
     vm.resetFilters();
     _excludedWordsController.clear();
-    await vm.saveAdvancedPrefs();
-    if (mounted && _textController.text.trim().isNotEmpty) await _onSearch();
+    unawaited(vm.saveAdvancedPrefs());
+    if (mounted && _textController.text.trim().isNotEmpty) {
+      await _onSearch(savePrefs: false);
+    }
   }
 
   Widget _buildActiveFilters(SearchViewModel vm) => SizedBox(
@@ -402,7 +404,7 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
           if (!mounted) return;
           // Prevent focus restoration to the search bar when the sheet pops.
           FocusScope.of(context).unfocus();
-          await vm.saveAdvancedPrefs();
+          unawaited(vm.saveAdvancedPrefs());
         },
         decoration: InputDecoration(
           label: _filterLabel(filter.label(context.l10n), customized),

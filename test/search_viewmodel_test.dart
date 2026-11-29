@@ -174,4 +174,28 @@ void main() {
       expect(prefs.containsKey('searchGrade'), isFalse);
     },
   );
+
+  test(
+    'overlapping saveAdvancedPrefs calls coalesce onto the latest state',
+    () async {
+      final vm = SearchViewModel();
+      addTearDown(vm.dispose);
+      await vm.init();
+
+      vm.setExcludedWords('first');
+      final first = vm.saveAdvancedPrefs();
+      vm.setExcludedWords('second');
+      final second = vm.saveAdvancedPrefs();
+      vm.setExcludedWords('final');
+      final third = vm.saveAdvancedPrefs();
+      await Future.wait([first, second, third]);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('searchExcludedWords'), 'final');
+
+      // Calling saveAdvancedPrefs again with unchanged state keeps values intact.
+      await vm.saveAdvancedPrefs();
+      expect(prefs.getString('searchExcludedWords'), 'final');
+    },
+  );
 }
