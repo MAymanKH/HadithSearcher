@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +30,16 @@ http.Response catalog(String code) => http.Response(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  late Directory catalogDir;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    catalogDir = Directory.systemTemp.createTempSync('filter_catalog_test_');
+    FilterCatalogService.cacheDirectoryOverride = catalogDir;
+  });
+  tearDown(() {
+    FilterCatalogService.cacheDirectoryOverride = null;
+    if (catalogDir.existsSync()) catalogDir.deleteSync(recursive: true);
+  });
 
   test(
     'preload is sequential, deduplicated, and reuses fresh disk caches',
@@ -62,6 +72,11 @@ void main() {
           await restarted.preloadCatalogs();
           expect(restarted.searchWays.last.apiCode, 'server-method');
           expect(paths, hasLength(6));
+          final prefs = await SharedPreferences.getInstance();
+          expect(
+            prefs.getKeys().where((k) => k.startsWith('filterCatalog.')),
+            isEmpty,
+          );
           vm.setSearchWay(vm.searchWays.last);
           vm.setSearchRange(vm.searchRanges.last);
           await vm.saveAdvancedPrefs();
@@ -130,6 +145,8 @@ void main() {
         () async {
           final offline = await service.load(SearchFilter.grade);
           expect(offline.data!.single.apiCode, 'old-grade');
+          expect(prefs.containsKey('filterCatalog.degree'), isFalse);
+          expect(prefs.containsKey('filterCatalog.degree.savedAt'), isFalse);
           final retried = await service.load(SearchFilter.grade);
           expect(retried.data!.single.apiCode, 'new-grade');
           expect(calls, 2);

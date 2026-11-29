@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path/path.dart';
 import 'package:hadithsearcher/models/search_option.dart';
+import 'package:hadithsearcher/services/filter_catalog_service.dart';
 
 const grades = [
   SearchOption.allGrades,
@@ -11,7 +15,16 @@ const grades = [
 ];
 
 Future<void> seedCatalogCache({bool includeNarrators = true}) async {
-  final prefs = await SharedPreferences.getInstance();
+  final dir = Directory.systemTemp.createTempSync('hadith_catalog_cache_');
+  FilterCatalogService.cacheDirectoryOverride = dir;
+  addTearDown(() {
+    if (identical(FilterCatalogService.cacheDirectoryOverride, dir)) {
+      FilterCatalogService.cacheDirectoryOverride = null;
+    }
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  });
+
+  final now = DateTime.now().millisecondsSinceEpoch;
   final catalogs = {
     'degree': grades,
     'methodSearch': const [
@@ -31,13 +44,11 @@ Future<void> seedCatalogCache({bool includeNarrators = true}) async {
     if (includeNarrators) 'rawi': const [SearchOption('8918', 'عمر بن الخطاب')],
   };
   for (final entry in catalogs.entries) {
-    await prefs.setString(
-      'filterCatalog.${entry.key}',
-      SearchOption.encodeCatalog(entry.value),
-    );
-    await prefs.setInt(
-      'filterCatalog.${entry.key}.savedAt',
-      DateTime.now().millisecondsSinceEpoch,
+    File(join(dir.path, '${entry.key}.json')).writeAsStringSync(
+      jsonEncode({
+        'savedAt': now,
+        'data': entry.value.map((option) => option.toJson()).toList(),
+      }),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -24,7 +25,16 @@ http.Response catalogResponse(String label, {bool wrapped = true}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  late Directory catalogDir;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    catalogDir = Directory.systemTemp.createTempSync('search_controls_test_');
+    FilterCatalogService.cacheDirectoryOverride = catalogDir;
+  });
+  tearDown(() {
+    FilterCatalogService.cacheDirectoryOverride = null;
+    if (catalogDir.existsSync()) catalogDir.deleteSync(recursive: true);
+  });
 
   test('startup does not fetch or decode any catalog', () async {
     SharedPreferences.setMockInitialValues({
