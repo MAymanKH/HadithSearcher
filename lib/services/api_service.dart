@@ -16,6 +16,12 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
+  // Keep one persistent client per Zone so production reuses TCP/TLS
+  // keep-alive connections while http.runWithClient tests remain isolated.
+  final _clients = Expando<http.Client>('apiServiceClient');
+
+  http.Client _activeClient() => _clients[Zone.current] ??= http.Client();
+
   String get _baseUrl => hadithApiBaseUrl;
   // The deployed API has a 60-second request deadline. Allow transit time too.
   static const requestTimeout = Duration(seconds: 65);
@@ -182,26 +188,45 @@ class ApiService {
       result = await TelemetryService.trace('api.$operation', () async {
         final url = Uri.parse('$_baseUrl$path').replace(queryParameters: query);
         host = url.host;
-        final client = http.Client();
-        final http.Response response;
-        try {
-          Future<http.Response> request() => client.get(url);
-          response = await switch (operation) {
-            'book_details' => retryGet(
-              request,
-              timeout,
-              retryStatusCodes: const {500},
-            ),
-            'filter_catalog' => retryGet(
-              request,
-              timeout,
-              retryStatusCodes: const {},
-            ),
-            _ => request().timeout(timeout),
-          };
-        } finally {
-          client.close();
+        final client = _activeClient();
+        Completer<void>? activeAbort;
+        Future<http.Response> request() {
+          final abort = Completer<void>();
+          activeAbort = abort;
+          final httpRequest = http.AbortableRequest(
+            'GET',
+            url,
+            abortTrigger: abort.future,
+          );
+          return client.send(httpRequest).then(http.Response.fromStream);
         }
+
+        void abortActive() {
+          final abort = activeAbort;
+          if (abort != null && !abort.isCompleted) abort.complete();
+        }
+
+        final http.Response response = await switch (operation) {
+          'book_details' => retryGet(
+            request,
+            timeout,
+            retryStatusCodes: const {500},
+            onTimeout: abortActive,
+          ),
+          'filter_catalog' => retryGet(
+            request,
+            timeout,
+            retryStatusCodes: const {},
+            onTimeout: abortActive,
+          ),
+          _ => request().timeout(
+            timeout,
+            onTimeout: () {
+              abortActive();
+              throw TimeoutException('GET', timeout);
+            },
+          ),
+        };
         statusCode = response.statusCode;
         if (response.statusCode == 408 || response.statusCode == 504) {
           return ApiResult<T>.error(ApiError.timeout);

@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 
 class TrackedClient extends MockClient {
   TrackedClient(super.handler);
+  TrackedClient.streaming(super.handler) : super.streaming();
   bool closed = false;
 
   @override
@@ -22,7 +23,8 @@ void main() {
       tester,
     ) async {
       final response = Completer<http.Response>();
-      final client = TrackedClient((_) => response.future);
+      var factoryCalls = 0;
+      late TrackedClient client;
       await http.runWithClient(() async {
         final api = ApiService();
         final Future<ApiResult<dynamic>> pending = switch (operation) {
@@ -45,34 +47,73 @@ void main() {
         );
         await tester.pump();
         expect((await pending).isSuccess, isTrue);
-        expect(client.closed, isTrue);
-      }, () => client);
+        expect(client.closed, isFalse);
+        expect(factoryCalls, 1);
+      }, () {
+        factoryCalls++;
+        return client = TrackedClient((_) => response.future);
+      });
     });
   }
 
-  testWidgets('timeout closes the client and a retry uses a fresh client', (
+  test('consecutive requests in the same zone reuse one persistent client', () async {
+    var factoryCalls = 0;
+    var requests = 0;
+    await http.runWithClient(() async {
+      final first = await ApiService().getSharh('1');
+      final second = await ApiService().getSharh('2');
+      expect(first.data, 'explanation');
+      expect(second.data, 'explanation');
+    }, () {
+      factoryCalls++;
+      return MockClient((_) async {
+        requests++;
+        return http.Response(
+          '{"data":{"sharhMetadata":{"sharh":"explanation"}}}',
+          200,
+        );
+      });
+    });
+    expect(factoryCalls, 1);
+    expect(requests, 2);
+  });
+
+  testWidgets('timeout aborts the timed-out request and a retry succeeds', (
     tester,
   ) async {
-    final response = Completer<http.Response>();
-    final firstClient = TrackedClient((_) => response.future);
+    final response = Completer<http.StreamedResponse>();
+    var aborted = false;
+    var requests = 0;
+    late TrackedClient client;
     await http.runWithClient(() async {
       final pending = ApiService().getSharh('123');
       await tester.pump(const Duration(seconds: 66));
       expect((await pending).error, ApiError.timeout);
-      expect(firstClient.closed, isTrue);
-      response.complete(http.Response('late', 200));
+      expect(aborted, isTrue);
+      expect(client.closed, isFalse);
+      response.complete(http.StreamedResponse(const Stream.empty(), 200));
       await tester.pump();
-    }, () => firstClient);
-    final retryClient = TrackedClient(
-      (_) async => http.Response(
-        '{"data":{"sharhMetadata":{"sharh":"explanation"}}}',
-        200,
-      ),
-    );
-    await http.runWithClient(() async {
-      expect((await ApiService().getSharh('123')).data, 'explanation');
-      expect(retryClient.closed, isTrue);
-    }, () => retryClient);
+
+      final retry = await ApiService().getSharh('123');
+      expect(retry.data, 'explanation');
+      expect(client.closed, isFalse);
+    }, () {
+      return client = TrackedClient.streaming((request, _) async {
+        requests++;
+        if (requests == 1) {
+          final abortable = request as http.Abortable;
+          unawaited(abortable.abortTrigger!.then((_) => aborted = true));
+          return response.future;
+        }
+        return http.StreamedResponse(
+          Stream.value(
+            '{"data":{"sharhMetadata":{"sharh":"explanation"}}}'.codeUnits,
+          ),
+          200,
+        );
+      });
+    });
+    expect(requests, 2);
   });
 
   for (final status in [408, 504]) {
