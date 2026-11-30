@@ -9,6 +9,10 @@ Search prophetic hadiths, read explanations, and check scholars' authenticity as
 
 <a href="https://play.google.com/store/apps/details?id=com.moaymandev.hadithsearcher"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80"/></a>
 
+<a href="https://f-droid.org/packages/com.moaymandev.hadithsearcher/"><img alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png" height="80"/></a>
+
+<a href="https://github.com/MAymanKH/HadithSearcher/releases"><img alt="Get it on GitHub Releases" src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" height="80"/></a>
+
 </div>
 
 ## About the app
