@@ -1,0 +1,4 @@
+- Search selected text from any Android app using your saved filters.
+- Default search matching to "All words" instead of "Any word".
+- Speed up searches and filter loading with persistent HTTP connections, background preference saves, and file caching.
+- Minor fixes and changes.
