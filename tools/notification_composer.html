@@ -393,12 +393,14 @@
     let editingIndex = -1;
 
     const $ = (id) => document.getElementById(id);
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
     function pad(n) {
       return String(n).padStart(2, '0');
     }
 
     function toLocalInputValue(date) {
+      if (Number.isNaN(date.getTime())) return '';
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
     }
 
@@ -410,7 +412,7 @@
       const absMinutes = Math.abs(offsetMinutes);
       const offsetHours = pad(Math.floor(absMinutes / 60));
       const offsetRem = pad(absMinutes % 60);
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${offsetHours}:${offsetRem}`;
+      return `${toLocalInputValue(date)}${sign}${offsetHours}:${offsetRem}`;
     }
 
     function nextUniqueId() {
@@ -420,7 +422,7 @@
 
     function setDefaultTimestamps() {
       const now = new Date();
-      const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const expires = new Date(now.getTime() + SEVEN_DAYS_MS);
       $('publishedInput').value = toLocalInputValue(now);
       $('expiresInput').value = toLocalInputValue(expires);
       $('hasExpiryCheckbox').checked = true;
@@ -431,8 +433,9 @@
       const enabled = $('hasExpiryCheckbox').checked;
       $('expiresInput').disabled = !enabled;
       if (enabled && !$('expiresInput').value) {
-        const base = $('publishedInput').value ? new Date($('publishedInput').value) : new Date();
-        const expires = new Date(base.getTime() + 7 * 24 * 60 * 60 * 1000);
+        const parsedBase = $('publishedInput').value ? new Date($('publishedInput').value) : new Date();
+        const base = Number.isNaN(parsedBase.getTime()) ? new Date() : parsedBase;
+        const expires = new Date(base.getTime() + SEVEN_DAYS_MS);
         $('expiresInput').value = toLocalInputValue(expires);
       }
     }
@@ -474,9 +477,11 @@
 
     function buildOutputJson() {
       const sorted = [...notifications].sort((a, b) => {
-        const diff = new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+        const aTime = new Date(a.published_at).getTime();
+        const bTime = new Date(b.published_at).getTime();
+        const diff = (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime);
         if (diff !== 0) return diff;
-        return b.id - a.id;
+        return (Number(b.id) || 0) - (Number(a.id) || 0);
       });
       return JSON.stringify({ notifications: sorted }, null, 2) + '\n';
     }
@@ -494,26 +499,27 @@
         list.innerHTML = '<div class="empty">No notifications yet. Add one on the left or import an existing feed.</div>';
       } else {
         list.innerHTML = notifications.map((item, idx) => {
-          const channel = item.category.toLowerCase() === 'hadith'
+          const category = typeof item.category === 'string' ? item.category : '';
+          const channel = category.toLowerCase() === 'hadith'
             ? 'Hadiths'
-            : item.category.toLowerCase() === 'update'
+            : category.toLowerCase() === 'update'
               ? 'Updates'
               : 'Others';
           const selectedClass = idx === editingIndex ? 'selected' : '';
           const versionBadge = (item.min_version || item.max_version)
-            ? `<span class="badge">v: ${escapeHtml(item.min_version || '*')}..${escapeHtml(item.max_version || '*')}</span>`
+            ? `<span class="badge">v: ${escapeHtml(String(item.min_version || '*'))}..${escapeHtml(String(item.max_version || '*'))}</span>`
             : '';
           return `
             <div class="item-card ${selectedClass}">
               <div class="item-top">
-                <span class="item-title" dir="auto">#${item.id} · ${escapeHtml(item.title)}</span>
-                <span class="badge">${escapeHtml(item.category)} → ${channel}</span>
+                <span class="item-title" dir="auto">#${escapeHtml(String(item.id))} · ${escapeHtml(String(item.title || ''))}</span>
+                <span class="badge">${escapeHtml(category)} → ${channel}</span>
               </div>
-              <div class="item-body" dir="auto">${escapeHtml(item.body)}</div>
+              <div class="item-body" dir="auto">${escapeHtml(String(item.body || ''))}</div>
               <div class="item-meta">
-                <span>action: ${escapeHtml(item.action || 'none')}</span>
-                <span>published: ${escapeHtml(item.published_at)}</span>
-                ${item.expires_at ? `<span>expires: ${escapeHtml(item.expires_at)}</span>` : '<span>no expiry</span>'}
+                <span>action: ${escapeHtml(String(item.action || 'none'))}</span>
+                <span>published: ${escapeHtml(String(item.published_at || ''))}</span>
+                ${item.expires_at ? `<span>expires: ${escapeHtml(String(item.expires_at))}</span>` : '<span>no expiry</span>'}
                 ${versionBadge}
               </div>
               <div class="item-actions">
@@ -560,7 +566,7 @@
       const item = notifications[idx];
       if (!item) return;
       const now = new Date();
-      const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const expires = new Date(now.getTime() + SEVEN_DAYS_MS);
       const copy = {
         ...item,
         id: nextUniqueId(),
@@ -583,14 +589,76 @@
       if (removed) showStatus(`Deleted notification #${removed.id}.`);
     };
 
+    function sanitizeImportedItem(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+      const id = Number(raw.id);
+      if (!Number.isInteger(id) || id <= 0) return null;
+      const category = typeof raw.category === 'string' ? raw.category.trim() : '';
+      const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+      const body = typeof raw.body === 'string' ? raw.body.trim() : '';
+      const publishedAt = typeof raw.published_at === 'string' ? raw.published_at.trim() : '';
+      if (!category || !title || !body || !publishedAt || Number.isNaN(new Date(publishedAt).getTime())) {
+        return null;
+      }
+      const entry = {
+        id,
+        category,
+        title,
+        body,
+        published_at: publishedAt,
+      };
+      if (typeof raw.expires_at === 'string' && raw.expires_at.trim()) {
+        const expiresAt = raw.expires_at.trim();
+        if (Number.isNaN(new Date(expiresAt).getTime())) return null;
+        entry.expires_at = expiresAt;
+      }
+      const rawAction = typeof raw.action === 'string' ? raw.action.trim().toLowerCase() : 'none';
+      const validActions = new Set(['search', 'update', 'url', 'none']);
+      let action = validActions.has(rawAction) ? rawAction : 'none';
+      if (action === 'url') {
+        const rawUrl = typeof raw.url === 'string' ? raw.url.trim() : '';
+        try {
+          const parsedUrl = new URL(rawUrl);
+          if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') {
+            entry.url = rawUrl;
+          } else {
+            action = 'none';
+          }
+        } catch {
+          action = 'none';
+        }
+      }
+      entry.action = action;
+      if (typeof raw.min_version === 'string' && raw.min_version.trim()) {
+        entry.min_version = raw.min_version.trim();
+      }
+      if (typeof raw.max_version === 'string' && raw.max_version.trim()) {
+        entry.max_version = raw.max_version.trim();
+      }
+      return entry;
+    }
+
     function parseImportedFeed(rawText) {
       const parsed = JSON.parse(rawText);
       const list = Array.isArray(parsed) ? parsed : parsed?.notifications;
       if (!Array.isArray(list)) {
         throw new Error('JSON must be an array or an object with a "notifications" array.');
       }
-      notifications = list.filter((item) => item && typeof item === 'object');
-      showStatus(`Imported ${notifications.length} notification(s).`);
+      const seenIds = new Set();
+      const imported = [];
+      let skipped = 0;
+      for (const raw of list) {
+        const item = sanitizeImportedItem(raw);
+        if (!item || seenIds.has(item.id)) {
+          skipped++;
+          continue;
+        }
+        seenIds.add(item.id);
+        imported.push(item);
+      }
+      notifications = imported;
+      const skippedNote = skipped > 0 ? ` Skipped ${skipped} invalid or duplicate entr${skipped === 1 ? 'y' : 'ies'}.` : '';
+      showStatus(`Imported ${notifications.length} notification(s).${skippedNote}`, skipped > 0 ? 'warn' : '');
       resetForm();
     }
 
