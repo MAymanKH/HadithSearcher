@@ -32,7 +32,8 @@ class _WelcomeViewState extends State<WelcomeView> {
     try {
       final settingsVm = context.read<SettingsViewModel>();
       final notifications = context.read<NotificationService>();
-      var effectiveNotifications = settingsVm.settings.notificationsEnabled;
+      final requested = settingsVm.settings.notificationsEnabled;
+      var effectiveNotifications = requested;
       if (effectiveNotifications) {
         effectiveNotifications = await notifications.requestPermission();
       }
@@ -44,11 +45,19 @@ class _WelcomeViewState extends State<WelcomeView> {
       final savedNotifications = await settingsVm.completeNotificationsSetup(
         enabled: effectiveNotifications,
       );
+      if (savedNotifications) {
+        TelemetryService.event('notifications_preference_changed', {
+          'source': 'welcome',
+          'enabled': effectiveNotifications,
+          if (requested) 'permission_granted': effectiveNotifications,
+        });
+      }
       final savedWelcome = savedNotifications
           ? await settingsVm.completeWelcome()
           : false;
       if (mounted) setState(() => _failed = !savedWelcome);
-    } catch (_) {
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'notifications.welcome_setup');
       if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _saving = false);

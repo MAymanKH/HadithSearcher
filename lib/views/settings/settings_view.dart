@@ -126,6 +126,9 @@ class SettingsView extends StatelessWidget {
           ? true
           : await notifications.requestPermission();
       if (!granted) {
+        TelemetryService.event('notifications_permission_denied', {
+          'source': 'settings',
+        });
         if (!context.mounted) return;
         showAppSnackBar(
           context,
@@ -139,20 +142,33 @@ class SettingsView extends StatelessWidget {
         );
         return;
       }
-      await vm.setNotificationsEnabled(true);
+      final saved = await vm.setNotificationsEnabled(true);
       await notifications?.configure(
         enabled: true,
         language: vm.settings.language,
         resetBaseline: true,
       );
+      if (saved) {
+        TelemetryService.event('notifications_preference_changed', {
+          'source': 'settings',
+          'enabled': true,
+          'permission_granted': true,
+        });
+      }
       return;
     }
-    await vm.setNotificationsEnabled(false);
+    final saved = await vm.setNotificationsEnabled(false);
     await notifications?.configure(
       enabled: false,
       language: vm.settings.language,
       resetBaseline: false,
     );
+    if (saved) {
+      TelemetryService.event('notifications_preference_changed', {
+        'source': 'settings',
+        'enabled': false,
+      });
+    }
   }
 
   Widget _settingsTile(BuildContext context, Widget child) {

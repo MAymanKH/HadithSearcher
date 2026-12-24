@@ -39,6 +39,13 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
       context.read<NotificationService>().loadHistory(forceRefresh: true);
 
   Future<void> _handleAction(RemoteNotification item) async {
+    if (item.action != NotificationActionType.none) {
+      TelemetryService.event('notification_history_action', {
+        'action': item.action.name,
+        'category': item.channel.id,
+        'notification_id': item.id,
+      });
+    }
     switch (item.action) {
       case NotificationActionType.search:
         Navigator.of(context).popUntil((route) => route.isFirst);
@@ -51,8 +58,13 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
         try {
           final opened = await context.read<NotificationService>().openUrl(url);
           if (opened || !mounted) return;
-        } catch (_) {
-          // Device may have no app capable of opening this link.
+        } catch (error, stack) {
+          TelemetryService.report(
+            error,
+            stack,
+            'notifications.open_link',
+            details: {'host': url.host},
+          );
         }
         if (mounted) {
           showAppSnackBar(

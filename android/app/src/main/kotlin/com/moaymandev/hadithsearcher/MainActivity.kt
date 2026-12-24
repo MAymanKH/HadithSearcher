@@ -175,38 +175,56 @@ class MainActivity : FlutterActivity() {
                     val feedUrl = call.argument<String>("feedUrl").orEmpty()
                     val resetBaseline = call.argument<Boolean>("resetBaseline") ?: false
                     notificationExecutor.execute {
-                        NotificationEngine.configure(
-                            context = applicationContext,
-                            enabled = enabled,
-                            language = language,
-                            feedUrl = feedUrl,
-                            resetBaseline = resetBaseline,
-                        )
-                        runOnUiThread { result.success(null) }
+                        try {
+                            NotificationEngine.configure(
+                                context = applicationContext,
+                                enabled = enabled,
+                                language = language,
+                                feedUrl = feedUrl,
+                                resetBaseline = resetBaseline,
+                            )
+                            runOnUiThread { result.success(null) }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error("notifications_configure", error.javaClass.simpleName, null)
+                            }
+                        }
                     }
                 }
                 "syncForeground" -> {
                     val force = call.argument<Boolean>("force") ?: false
                     notificationExecutor.execute {
-                        NotificationEngine.sync(
-                            context = applicationContext,
-                            isForeground = true,
-                            force = force,
-                            deliverNotifications = true,
-                        )
-                        runOnUiThread { result.success(null) }
+                        try {
+                            NotificationEngine.sync(
+                                context = applicationContext,
+                                isForeground = true,
+                                force = force,
+                                deliverNotifications = true,
+                            )
+                            runOnUiThread { result.success(null) }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error("notifications_sync", error.javaClass.simpleName, null)
+                            }
+                        }
                     }
                 }
                 "getHistoryJson" -> {
                     val forceRefresh = call.argument<Boolean>("forceRefresh") ?: false
                     val cacheOnly = call.argument<Boolean>("cacheOnly") ?: false
                     notificationExecutor.execute {
-                        val json = NotificationEngine.getHistoryJson(
-                            context = applicationContext,
-                            forceRefresh = forceRefresh,
-                            cacheOnly = cacheOnly,
-                        )
-                        runOnUiThread { result.success(json) }
+                        try {
+                            val json = NotificationEngine.getHistoryJson(
+                                context = applicationContext,
+                                forceRefresh = forceRefresh,
+                                cacheOnly = cacheOnly,
+                            )
+                            runOnUiThread { result.success(json) }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error("notifications_history", error.javaClass.simpleName, null)
+                            }
+                        }
                     }
                 }
                 "consumePendingAction" -> {

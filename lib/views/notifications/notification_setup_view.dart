@@ -35,7 +35,8 @@ class _NotificationSetupViewState extends State<NotificationSetupView> {
     try {
       final settingsVm = context.read<SettingsViewModel>();
       final notifications = context.read<NotificationService>();
-      var effectiveEnabled = _enabled;
+      final requested = _enabled;
+      var effectiveEnabled = requested;
       if (effectiveEnabled) {
         effectiveEnabled = await notifications.requestPermission();
       }
@@ -47,8 +48,16 @@ class _NotificationSetupViewState extends State<NotificationSetupView> {
       final saved = await settingsVm.completeNotificationsSetup(
         enabled: effectiveEnabled,
       );
+      if (saved) {
+        TelemetryService.event('notifications_preference_changed', {
+          'source': 'setup',
+          'enabled': effectiveEnabled,
+          if (requested) 'permission_granted': effectiveEnabled,
+        });
+      }
       if (mounted) setState(() => _failed = !saved);
-    } catch (_) {
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'notifications.setup');
       if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _saving = false);

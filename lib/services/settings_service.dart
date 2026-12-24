@@ -64,17 +64,36 @@ class SettingsService {
   Future<bool> completeWelcome() async =>
       (await prefs).setBool(_welcomeKey, true);
 
-  Future<bool> hasCompletedNotificationsSetup() async =>
-      (await prefs).getBool(_notificationsSetupCompletedKey) ?? false;
+  Future<bool> hasCompletedNotificationsSetup() async {
+    try {
+      return (await prefs).getBool(_notificationsSetupCompletedKey) ?? false;
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'settings.hasCompletedNotificationsSetup',
+      );
+      return false;
+    }
+  }
 
   Future<bool> completeNotificationsSetup({required bool enabled}) async {
-    final p = await prefs;
-    final savedEnabled = await p.setBool(_notificationsEnabledKey, enabled);
-    final savedCompleted = await p.setBool(
-      _notificationsSetupCompletedKey,
-      true,
-    );
-    return savedEnabled && savedCompleted;
+    try {
+      final p = await prefs;
+      final savedEnabled = await p.setBool(_notificationsEnabledKey, enabled);
+      final savedCompleted = await p.setBool(
+        _notificationsSetupCompletedKey,
+        true,
+      );
+      return savedEnabled && savedCompleted;
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'settings.completeNotificationsSetup',
+      );
+      return false;
+    }
   }
 
   Future<bool> updateLanguage(String language) async =>
@@ -83,8 +102,18 @@ class SettingsService {
   Future<bool> updateAutomaticUpdateChecks(bool enabled) async =>
       (await prefs).setBool(_automaticUpdateChecksKey, enabled);
 
-  Future<bool> updateNotificationsEnabled(bool enabled) async =>
-      (await prefs).setBool(_notificationsEnabledKey, enabled);
+  Future<bool> updateNotificationsEnabled(bool enabled) async {
+    try {
+      return await (await prefs).setBool(_notificationsEnabledKey, enabled);
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'settings.updateNotificationsEnabled',
+      );
+      return false;
+    }
+  }
 
   /// Update theme setting.
   Future<bool> updateTheme(ThemePreference theme) async {

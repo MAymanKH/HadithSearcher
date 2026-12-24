@@ -66,6 +66,10 @@ class _MainShellState extends State<MainShell> {
     if (service == null) return;
     final action = service.takePendingAction();
     if (action == null) return;
+    TelemetryService.event('notification_opened', {
+      'action': action.action.name,
+      if (action.id != null) 'notification_id': action.id!,
+    });
     switch (action.action) {
       case NotificationActionType.search:
         SharedTextService.instance.submitSearch(action.body, autoSearch: true);
@@ -90,8 +94,13 @@ class _MainShellState extends State<MainShell> {
   ) async {
     try {
       if (await service.openUrl(url)) return;
-    } catch (_) {
-      // Device may have no app capable of opening this link.
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'notifications.open_link',
+        details: {'host': url.host},
+      );
     }
     if (mounted) {
       showAppSnackBar(

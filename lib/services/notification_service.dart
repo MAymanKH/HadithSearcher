@@ -216,12 +216,35 @@ class NotificationService extends ChangeNotifier {
     return action;
   }
 
-  Future<bool> requestPermission() => _platform.requestPermission();
+  Future<bool> requestPermission() async {
+    try {
+      return await _platform.requestPermission();
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'notifications.requestPermission');
+      return false;
+    }
+  }
 
-  Future<bool> hasPermission() => _platform.hasPermission();
+  Future<bool> hasPermission() async {
+    try {
+      return await _platform.hasPermission();
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'notifications.hasPermission');
+      return false;
+    }
+  }
 
-  Future<void> openNotificationSettings() =>
-      _platform.openNotificationSettings();
+  Future<void> openNotificationSettings() async {
+    try {
+      await _platform.openNotificationSettings();
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'notifications.openNotificationSettings',
+      );
+    }
+  }
 
   /// Applies notification enabled state and language to the native scheduler.
   /// Pass [resetBaseline] = true on first setup, migration, or re-enabling so
@@ -231,12 +254,17 @@ class NotificationService extends ChangeNotifier {
     required String language,
     required bool resetBaseline,
   }) async {
-    await _platform.configure(
-      enabled: enabled,
-      language: language,
-      feedUrl: feedUrl,
-      resetBaseline: resetBaseline,
-    );
+    try {
+      await _platform.configure(
+        enabled: enabled,
+        language: language,
+        feedUrl: feedUrl,
+        resetBaseline: resetBaseline,
+      );
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'notifications.configure');
+      rethrow;
+    }
   }
 
   /// Runs a foreground notification check subject to the 30-minute cooldown.
@@ -261,53 +289,64 @@ class NotificationService extends ChangeNotifier {
     if (!_disposed) notifyListeners();
 
     try {
-      final info = await _packageInfo();
-      final appVersion = info.version;
+      await TelemetryService.trace('notifications.loadHistory', () async {
+        final info = await _packageInfo();
+        final appVersion = info.version;
 
-      if (!forceRefresh) {
-        final cachedJson = await _platform.getHistoryJson(
-          forceRefresh: false,
-          cacheOnly: true,
-        );
-        if (cachedJson != null && cachedJson.trim().isNotEmpty) {
-          _applyHistoryJson(cachedJson, appVersion);
-          if (!_disposed) notifyListeners();
-        }
-      }
-
-      String? rawJson = await _platform.getHistoryJson(
-        forceRefresh: true,
-        cacheOnly: false,
-      );
-
-      // Fallback for non-Android platforms or widget tests without a native bridge.
-      final shouldUseDartFallback =
-          rawJson == null &&
-          _platform is MethodChannelNotificationPlatform &&
-          (kIsWeb || !Platform.isAndroid);
-      if (shouldUseDartFallback) {
-        try {
-          final response = await retryGet(
-            () => _httpGet(Uri.parse(feedUrl)),
-            const Duration(seconds: 10),
+        if (!forceRefresh) {
+          final cachedJson = await _platform.getHistoryJson(
+            forceRefresh: false,
+            cacheOnly: true,
           );
-          if (response.statusCode == 200) {
-            rawJson = response.body;
-          } else if (_history.isEmpty) {
-            _historyFailed = true;
-          }
-        } catch (_) {
-          if (_history.isEmpty) {
-            _historyFailed = true;
+          if (cachedJson != null && cachedJson.trim().isNotEmpty) {
+            _applyHistoryJson(cachedJson, appVersion);
+            if (!_disposed) notifyListeners();
           }
         }
-      }
 
-      if (rawJson != null && rawJson.trim().isNotEmpty) {
-        _applyHistoryJson(rawJson, appVersion);
-      } else if (_history.isEmpty) {
-        _historyFailed = rawJson == null;
-      }
+        String? rawJson = await _platform.getHistoryJson(
+          forceRefresh: true,
+          cacheOnly: false,
+        );
+
+        // Fallback for non-Android platforms or widget tests without a native bridge.
+        final shouldUseDartFallback =
+            rawJson == null &&
+            _platform is MethodChannelNotificationPlatform &&
+            (kIsWeb || !Platform.isAndroid);
+        if (shouldUseDartFallback) {
+          try {
+            final uri = Uri.parse(feedUrl);
+            final response = await retryGet(
+              () => _httpGet(uri),
+              const Duration(seconds: 10),
+            );
+            if (response.statusCode == 200) {
+              rawJson = response.body;
+            } else {
+              TelemetryService.report(
+                StateError('Notification history HTTP failure'),
+                StackTrace.current,
+                'notifications.loadHistory',
+                details: {'status_code': response.statusCode, 'host': uri.host},
+              );
+              if (_history.isEmpty) {
+                _historyFailed = true;
+              }
+            }
+          } catch (_) {
+            if (_history.isEmpty) {
+              _historyFailed = true;
+            }
+          }
+        }
+
+        if (rawJson != null && rawJson.trim().isNotEmpty) {
+          _applyHistoryJson(rawJson, appVersion);
+        } else if (_history.isEmpty) {
+          _historyFailed = rawJson == null;
+        }
+      });
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'notifications.loadHistory');
       if (_history.isEmpty) {

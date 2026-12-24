@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hadithsearcher/l10n/localization.dart';
+import 'package:hadithsearcher/models/remote_notification.dart';
 import 'package:hadithsearcher/services/api_service.dart';
+import 'package:hadithsearcher/services/notification_service.dart';
 import 'package:hadithsearcher/services/settings_service.dart';
 import 'package:hadithsearcher/services/telemetry/telemetry_service.dart';
 import 'package:hadithsearcher/services/update_service.dart';
 import 'package:hadithsearcher/viewmodels/settings_viewmodel.dart';
 import 'package:hadithsearcher/views/about/about_view.dart';
+import 'package:hadithsearcher/views/notifications/notification_history_view.dart';
 import 'package:hadithsearcher/views/welcome/welcome_view.dart';
 import 'package:hadithsearcher/widgets/hadith_reading_sheet.dart';
 import 'package:http/http.dart' as http;
@@ -226,4 +229,129 @@ void main() {
     await mount(const ValueKey('disabled'));
     expect(backend.events, ['screen_viewed']);
   });
+
+  test('notification service reports loadHistory and syncForeground errors', () async {
+    final platform = _FailingNotificationPlatform();
+    final notifications = NotificationService(
+      platform: platform,
+      packageInfo: () async => PackageInfo(
+        appName: 'Hadith Searcher',
+        packageName: UpdateService.packageName,
+        version: '3.0.8',
+        buildNumber: '270',
+      ),
+    );
+    addTearDown(notifications.dispose);
+
+    await notifications.syncForeground();
+    await notifications.loadHistory();
+
+    expect(backend.reports, [
+      'notifications.syncForeground',
+      'notifications.loadHistory',
+    ]);
+  });
+
+  testWidgets('notification history tracks actions and reports link failures', (
+    tester,
+  ) async {
+    final platform = _StaticHistoryPlatform('''{
+      "notifications": [{
+        "id": 42,
+        "category": "announcement",
+        "title": "News",
+        "body": "Read more",
+        "published_at": "2026-12-24T10:00:00Z",
+        "action": "url",
+        "url": "https://example.com/news"
+      }]
+    }''');
+    final notifications = NotificationService(
+      platform: platform,
+      packageInfo: () async => PackageInfo(
+        appName: 'Hadith Searcher',
+        packageName: UpdateService.packageName,
+        version: '3.0.8',
+        buildNumber: '270',
+      ),
+      openUrl: (_) async => throw StateError('No browser'),
+    );
+    final settings = SettingsViewModel();
+    addTearDown(notifications.dispose);
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: notifications),
+          ChangeNotifierProvider.value(value: settings),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NotificationHistoryView(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open link'));
+    await tester.pumpAndSettle();
+
+    expect(backend.events, ['screen_viewed', 'notification_history_action']);
+    expect(backend.properties.last, {
+      'action': 'url',
+      'category': 'others',
+      'notification_id': 42,
+    });
+    expect(backend.reports, ['notifications.open_link']);
+    expect(backend.reportDetails.single, {'host': 'example.com'});
+  });
+}
+
+class _FailingNotificationPlatform implements NotificationPlatform {
+  @override
+  Future<void> configure({
+    required bool enabled,
+    required String language,
+    required String feedUrl,
+    required bool resetBaseline,
+  }) async => throw StateError('configure failed');
+
+  @override
+  Future<NotificationTapAction?> consumePendingAction() async => null;
+
+  @override
+  Future<String?> getHistoryJson({
+    required bool forceRefresh,
+    bool cacheOnly = false,
+  }) async => throw StateError('history failed');
+
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  void setActionHandler(void Function(NotificationTapAction action)? handler) {}
+
+  @override
+  Future<void> syncForeground({bool force = false}) async =>
+      throw StateError('sync failed');
+}
+
+class _StaticHistoryPlatform extends _FailingNotificationPlatform {
+  final String json;
+  _StaticHistoryPlatform(this.json);
+
+  @override
+  Future<String?> getHistoryJson({
+    required bool forceRefresh,
+    bool cacheOnly = false,
+  }) async => json;
 }

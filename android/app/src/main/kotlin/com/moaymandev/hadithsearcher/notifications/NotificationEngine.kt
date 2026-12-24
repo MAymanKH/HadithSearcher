@@ -3,6 +3,7 @@ package com.moaymandev.hadithsearcher.notifications
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import io.sentry.Sentry
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -86,8 +87,12 @@ object NotificationEngine {
             return SyncOutcome.SUCCESS
         }
 
-        val items = runCatching { NotificationFeedParser.parse(rawJson) }.getOrNull()
-            ?: return SyncOutcome.FAILURE
+        val items = try {
+            NotificationFeedParser.parse(rawJson)
+        } catch (error: Throwable) {
+            reportDiagnosticsError("notifications.parseFeed", error)
+            return SyncOutcome.FAILURE
+        }
 
         val deliveredIds = store.getDeliveredIds()
         val baselineMs = store.baselineTimestampMs
@@ -192,14 +197,39 @@ object NotificationEngine {
                     )
                 }
                 code in 500..599 || code == 429 -> FetchResult.RetryableError
-                else -> FetchResult.PermanentError
+                else -> {
+                    reportDiagnosticsError(
+                        operation = "notifications.fetchFeed",
+                        error = IllegalStateException("Unexpected HTTP status"),
+                        details = mapOf("status_code" to code, "host" to url.host),
+                    )
+                    FetchResult.PermanentError
+                }
             }
         } catch (_: IOException) {
             FetchResult.RetryableError
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            reportDiagnosticsError("notifications.fetchFeed", error)
             FetchResult.PermanentError
         } finally {
             connection?.disconnect()
+        }
+    }
+
+    private fun reportDiagnosticsError(
+        operation: String,
+        error: Throwable,
+        details: Map<String, Any> = emptyMap(),
+    ) {
+        if (!Sentry.isEnabled()) return
+        runCatching {
+            Sentry.captureException(error) { scope ->
+                scope.setTag("operation", operation)
+                scope.fingerprint = listOf(operation, error.javaClass.simpleName)
+                if (details.isNotEmpty()) {
+                    scope.setContexts("failure", details)
+                }
+            }
         }
     }
 
