@@ -47,6 +47,7 @@ class _SettingsViewState extends State<SettingsView> {
         ),
       ),
       body: ListView(
+        key: const PageStorageKey<String>('settings'),
         padding: const EdgeInsets.only(top: 15, bottom: 16),
         children: [
           Padding(

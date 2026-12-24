@@ -7,10 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hadithsearcher/core/theme/app_theme.dart';
+import 'package:hadithsearcher/l10n/localization.dart';
 import 'package:hadithsearcher/models/settings.dart';
+import 'package:hadithsearcher/services/update_service.dart';
 import 'package:hadithsearcher/viewmodels/settings_viewmodel.dart';
 import 'package:hadithsearcher/widgets/app_dropdown.dart';
 import 'package:hadithsearcher/widgets/message_dialog.dart';
+import 'package:hadithsearcher/views/main_shell.dart';
 import 'package:hadithsearcher/views/settings/settings_view.dart';
 import 'package:hadithsearcher/services/telemetry/telemetry_service.dart';
 
@@ -278,4 +281,64 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('settings page remembers scroll position across tab switches', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    final settings = SettingsViewModel();
+    await settings.loadSettings();
+    final telemetry = TelemetryService(
+      preferences: await SharedPreferences.getInstance(),
+      backend: FakeBackend(),
+    );
+    final updateService = UpdateService();
+    addTearDown(settings.dispose);
+    addTearDown(telemetry.dispose);
+    addTearDown(updateService.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: telemetry),
+          ChangeNotifierProvider.value(value: updateService),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MainShell(initialIndex: 2),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final listFinder = find.byKey(const PageStorageKey<String>('settings'));
+    expect(listFinder, findsOneWidget);
+
+    await tester.drag(listFinder, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final scrolledOffset = tester
+        .state<ScrollableState>(
+          find.descendant(of: listFinder, matching: find.byType(Scrollable)),
+        )
+        .position
+        .pixels;
+    expect(scrolledOffset, greaterThan(0));
+
+    // Switch to About tab and back to Settings tab.
+    await tester.tap(find.byIcon(Icons.info_outline_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+
+    final restoredOffset = tester
+        .state<ScrollableState>(
+          find.descendant(of: listFinder, matching: find.byType(Scrollable)),
+        )
+        .position
+        .pixels;
+    expect(restoredOffset, closeTo(scrolledOffset, 1.0));
+  });
 }
