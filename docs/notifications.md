@@ -47,7 +47,7 @@ Malformed individual entries are skipped without affecting the rest of the feed.
 - **Missed notifications:** Unexpired entries published after the baseline and not yet in the persisted delivered ID set are delivered to existing users. Multiple entries in the same channel are grouped under a summary notification.
 - **Channels:** `hadiths`, `updates`, and `others` use default Android importance with standard sound and vibration, respecting system notification settings.
 - **Disabling notifications:** Cancels WorkManager polling and stops foreground checks, while keeping Notification History accessible in Settings.
-- **Actions:** `search` adds a "Search hadith" / "البحث عن الحديث" button in system notifications and archive cards, opening the Search tab and running a search with `body` while keeping saved filters. `update` runs the app's update check. `url` opens the link externally. `none` opens Notification History.
+- **Actions:** `search` adds a "Search hadith" / "البحث عن الحديث" button in system notifications and archive cards, opening the Search tab and running a search with `body` while keeping saved filters. `update` adds a "Check for updates" / "التحقق من التحديثات" button and runs the app's update check. `url` adds an "Open link" / "فتح الرابط" button and opens the link externally. Tapping the notification itself triggers the same action (or opens Notification History for `none`).
 
 ## Publishing workflow
 

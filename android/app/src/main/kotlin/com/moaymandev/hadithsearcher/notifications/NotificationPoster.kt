@@ -50,7 +50,6 @@ object NotificationPoster {
         val systemManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         val isArabic = language != "en"
-        val searchActionLabel = if (isArabic) "البحث عن الحديث" else "Search hadith"
         val postedIds = ArrayList<Int>(items.size)
 
         val byChannel = items.groupBy { it.channel }
@@ -90,21 +89,31 @@ object NotificationPoster {
                     .setContentIntent(tapPendingIntent)
                     .setGroup(channel.groupKey)
 
-                if (item.action == "search") {
-                    val searchIntent = buildMainIntent(
+                val actionLabel = when (item.action) {
+                    "search" -> if (isArabic) "البحث عن الحديث" else "Search hadith"
+                    "update" -> if (isArabic) "التحقق من التحديثات" else "Check for updates"
+                    "url" -> if (item.url != null) {
+                        if (isArabic) "فتح الرابط" else "Open link"
+                    } else {
+                        null
+                    }
+                    else -> null
+                }
+                if (actionLabel != null) {
+                    val actionIntent = buildMainIntent(
                         context = context,
                         id = item.id,
-                        action = "search",
+                        action = item.action,
                         body = item.body,
-                        url = null,
+                        url = item.url,
                     )
-                    val searchPendingIntent = PendingIntent.getActivity(
+                    val actionPendingIntent = PendingIntent.getActivity(
                         context,
                         notificationId * 2 + 1,
-                        searchIntent,
+                        actionIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
-                    builder.addAction(0, searchActionLabel, searchPendingIntent)
+                    builder.addAction(0, actionLabel, actionPendingIntent)
                 }
 
                 if (shouldGroup) {
