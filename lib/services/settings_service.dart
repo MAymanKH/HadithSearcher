@@ -20,6 +20,7 @@ class SettingsService {
   static const String _notificationsEnabledKey = 'notificationsEnabled';
   static const String _notificationsSetupCompletedKey =
       'notificationsSetupCompleted';
+  static const String _showSearchHistoryKey = 'showSearchHistory';
 
   /// Initialize SharedPreferences instance.
   Future<SharedPreferences> get prefs async {
@@ -44,6 +45,7 @@ class SettingsService {
         padding: p.getInt(_paddingKey) ?? 10,
         automaticUpdateChecks: p.getBool(_automaticUpdateChecksKey) ?? true,
         notificationsEnabled: p.getBool(_notificationsEnabledKey) ?? true,
+        showSearchHistory: p.getBool(_showSearchHistoryKey) ?? true,
       );
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.getSettings');
@@ -101,6 +103,9 @@ class SettingsService {
 
   Future<bool> updateAutomaticUpdateChecks(bool enabled) async =>
       (await prefs).setBool(_automaticUpdateChecksKey, enabled);
+
+  Future<bool> updateShowSearchHistory(bool enabled) async =>
+      (await prefs).setBool(_showSearchHistoryKey, enabled);
 
   Future<bool> updateNotificationsEnabled(bool enabled) async {
     try {
@@ -197,6 +202,7 @@ class SettingsService {
       await p.setInt(_paddingKey, 10);
       await p.setBool(_automaticUpdateChecksKey, true);
       await p.setBool(_notificationsEnabledKey, true);
+      await p.setBool(_showSearchHistoryKey, true);
       return true;
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.resetSettings');

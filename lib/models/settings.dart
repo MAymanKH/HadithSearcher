@@ -11,6 +11,7 @@ class AppSettings {
   final int padding;
   final bool automaticUpdateChecks;
   final bool notificationsEnabled;
+  final bool showSearchHistory;
 
   const AppSettings({
     this.theme = ThemePreference.system,
@@ -22,6 +23,7 @@ class AppSettings {
     this.padding = 10,
     this.automaticUpdateChecks = true,
     this.notificationsEnabled = true,
+    this.showSearchHistory = true,
   });
 
   /// Creates settings from database row.
@@ -60,6 +62,7 @@ class AppSettings {
     int? padding,
     bool? automaticUpdateChecks,
     bool? notificationsEnabled,
+    bool? showSearchHistory,
   }) {
     return AppSettings(
       theme: theme ?? this.theme,
@@ -72,6 +75,7 @@ class AppSettings {
       automaticUpdateChecks:
           automaticUpdateChecks ?? this.automaticUpdateChecks,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      showSearchHistory: showSearchHistory ?? this.showSearchHistory,
     );
   }
 }

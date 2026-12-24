@@ -973,4 +973,73 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'settings toggle controls search history visibility and omits privacy divider',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'searchHistory': ['إنما الأعمال بالنيات'],
+      });
+      await mount(tester, width: 400);
+
+      // Go to Settings tab.
+      await tester.tap(find.text('الإعدادات').last);
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const Key('settings-search-history-toggle'));
+      final privacyTile = find.text('الخصوصية والقياس الاختياري');
+      await tester.scrollUntilVisible(privacyTile, 200);
+      await tester.pumpAndSettle();
+
+      expect(find.text('عام'), findsOneWidget);
+      expect(find.text('الإشعارات والتحديثات'), findsNothing);
+      expect(toggle, findsOneWidget);
+      expect(
+        tester.getTopLeft(toggle).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const Key('settings-notifications-toggle')))
+              .dy,
+        ),
+      );
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(privacyTile, findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
+
+      // Turn off showing search history.
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expect(
+        (await SharedPreferences.getInstance()).getBool('showSearchHistory'),
+        isFalse,
+      );
+
+      // Return to Search tab and focus the field: history panel stays hidden.
+      await tester.tap(find.text('البحث').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('search-history-panel')), findsNothing);
+
+      // Turn it back on and verify history shows again.
+      await tester.tap(find.text('الإعدادات').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(toggle, 200);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+
+      await tester.tap(find.text('البحث').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('search-history-panel')), findsOneWidget);
+      expect(find.text('إنما الأعمال بالنيات'), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

@@ -56,11 +56,18 @@ class SettingsView extends StatelessWidget {
           const SizedBox(height: 10),
           Padding(
             padding: sectionTitlePadding,
-            child: Text(
-              l10n.notificationsAndUpdatesSettings,
-              style: sectionTitleStyle,
+            child: Text(l10n.generalSettings, style: sectionTitleStyle),
+          ),
+          _settingsTile(
+            context,
+            SwitchListTile(
+              key: const Key('settings-search-history-toggle'),
+              title: Text(l10n.showSearchHistory),
+              value: vm.settings.showSearchHistory,
+              onChanged: vm.setShowSearchHistory,
             ),
           ),
+          const SizedBox(height: 12),
           _settingsTile(
             context,
             SwitchListTile(
@@ -95,7 +102,7 @@ class SettingsView extends StatelessWidget {
             ),
           ),
           if (showPrivacy) ...[
-            const Divider(height: 24, indent: 24, endIndent: 24),
+            const SizedBox(height: 12),
             _settingsTile(
               context,
               ListTile(

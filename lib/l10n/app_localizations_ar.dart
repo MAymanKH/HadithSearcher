@@ -40,7 +40,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appearanceSettings => 'المظهر';
 
   @override
-  String get notificationsAndUpdatesSettings => 'الإشعارات والتحديثات';
+  String get generalSettings => 'عام';
+
+  @override
+  String get showSearchHistory => 'إظهار سجل البحث';
 
   @override
   String get privacySettings => 'الخصوصية والقياس الاختياري';

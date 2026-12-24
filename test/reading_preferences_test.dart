@@ -124,6 +124,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(updateSwitch);
+    await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(updateSwitch).subtitle, isNull);
     await tester.tap(updateSwitch);
     await tester.pumpAndSettle();
@@ -139,15 +141,10 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    final divider = find.byType(Divider);
-    expect(divider, findsOneWidget);
+    expect(find.byType(Divider), findsNothing);
     expect(
-      tester.getCenter(divider).dy,
+      tester.getTopLeft(privacy).dy,
       greaterThan(tester.getBottomLeft(updateSwitch).dy),
-    );
-    expect(
-      tester.getCenter(divider).dy,
-      lessThan(tester.getTopLeft(privacy).dy),
     );
     await tester.ensureVisible(familyReset);
     await tester.tap(familyReset);

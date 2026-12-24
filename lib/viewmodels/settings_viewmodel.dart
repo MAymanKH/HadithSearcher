@@ -102,6 +102,12 @@ class SettingsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setShowSearchHistory(bool enabled) async {
+    if (!await _settingsService.updateShowSearchHistory(enabled)) return;
+    _settings = _settings.copyWith(showSearchHistory: enabled);
+    notifyListeners();
+  }
+
   Future<bool> setNotificationsEnabled(bool enabled) async {
     if (!await _settingsService.updateNotificationsEnabled(enabled)) {
       return false;

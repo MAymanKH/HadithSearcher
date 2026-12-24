@@ -435,7 +435,7 @@ void main() {
       expect(find.byType(SettingsView), findsOneWidget);
 
       // Scroll to notifications controls.
-      final sectionHeading = find.text('الإشعارات والتحديثات');
+      final sectionHeading = find.text('عام');
       final notifToggle = find.byKey(const Key('settings-notifications-toggle'));
       final historyTile = find.byKey(const Key('settings-notification-history'));
       final updatesToggle = find.text('التحقق التلقائي من التحديثات');

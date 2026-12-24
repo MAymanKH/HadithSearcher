@@ -15,6 +15,7 @@ import '../../models/search_option.dart';
 import '../../services/shared_text_service.dart';
 import '../../widgets/search_option_picker.dart';
 import '../../viewmodels/search_viewmodel.dart';
+import '../../viewmodels/settings_viewmodel.dart';
 import '../../widgets/back_to_top_button.dart';
 import '../../widgets/app_loading_indicator.dart';
 import '../../widgets/hadith_card.dart';
@@ -237,7 +238,12 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
                         _buildResults(vm),
                     ],
                   ),
-                  _buildSearchHistoryOverlay(vm),
+                  _buildSearchHistoryOverlay(
+                    vm,
+                    context.select<SettingsViewModel, bool>(
+                      (settings) => settings.settings.showSearchHistory,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -312,7 +318,13 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
     );
   }
 
-  Widget _buildSearchHistoryOverlay(SearchViewModel vm) {
+  Widget _buildSearchHistoryOverlay(
+    SearchViewModel vm,
+    bool showSearchHistory,
+  ) {
+    if (!showSearchHistory) {
+      return const SizedBox.shrink();
+    }
     return ListenableBuilder(
       listenable: Listenable.merge([_searchFocusNode, _textController]),
       builder: (context, _) {
