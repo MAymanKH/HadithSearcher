@@ -670,7 +670,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(transition).height, 0);
     expect(find.byType(Chip), findsNothing);
-    expect(find.text('مسح عوامل التصفية'), findsNothing);
+    expect(find.text('مسح'), findsNothing);
     expect(vm.activeFilters, activeFilters);
     await tester.tap(find.widgetWithText(TextButton, 'التصفية'));
     await tester.pumpAndSettle();
@@ -689,7 +689,7 @@ void main() {
     expect(tester.getSize(transition).height, 58);
     expect(find.byType(Chip), findsWidgets);
     expect(vm.activeFilters, activeFilters);
-    await tester.tap(find.text('مسح عوامل التصفية'));
+    await tester.tap(find.text('مسح'));
     await tester.pumpAndSettle();
     expect(vm.activeFilters, isEmpty);
     expect(find.byType(Badge), findsNothing);

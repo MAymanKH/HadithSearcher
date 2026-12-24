@@ -647,7 +647,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearFilters.
   ///
   /// In en, this message translates to:
-  /// **'Clear filters'**
+  /// **'Clear'**
   String get clearFilters;
 
   /// No description provided for @excludeWordsPlaceholder.

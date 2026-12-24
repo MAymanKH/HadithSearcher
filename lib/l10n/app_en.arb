@@ -96,7 +96,7 @@
   "disabled": "Disabled",
   "searchMethod": "Search method",
   "searchRange": "Search scope",
-  "clearFilters": "Clear filters",
+  "clearFilters": "Clear",
   "excludeWordsPlaceholder": "For example: السفر",
   "excludeWordsHint": "Words or a phrase to exclude",
   "searchEmpty": "Search for a hadith",

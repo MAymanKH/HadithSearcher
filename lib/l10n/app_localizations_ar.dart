@@ -287,7 +287,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchRange => 'نطاق البحث';
 
   @override
-  String get clearFilters => 'مسح عوامل التصفية';
+  String get clearFilters => 'مسح';
 
   @override
   String get excludeWordsPlaceholder => 'مثال: السفر';

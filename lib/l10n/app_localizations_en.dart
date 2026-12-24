@@ -291,7 +291,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchRange => 'Search scope';
 
   @override
-  String get clearFilters => 'Clear filters';
+  String get clearFilters => 'Clear';
 
   @override
   String get excludeWordsPlaceholder => 'For example: السفر';
