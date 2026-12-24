@@ -143,7 +143,11 @@ void main() {
     expect(divider, findsOneWidget);
     expect(
       tester.getCenter(divider).dy,
-      lessThan(tester.getTopLeft(updateSwitch).dy),
+      greaterThan(tester.getBottomLeft(updateSwitch).dy),
+    );
+    expect(
+      tester.getCenter(divider).dy,
+      lessThan(tester.getTopLeft(privacy).dy),
     );
     await tester.ensureVisible(familyReset);
     await tester.tap(familyReset);

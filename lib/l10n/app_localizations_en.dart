@@ -40,6 +40,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceSettings => 'Appearance';
 
   @override
+  String get notificationsAndUpdatesSettings => 'Notifications and updates';
+
+  @override
   String get privacySettings => 'Privacy and optional analytics';
 
   @override

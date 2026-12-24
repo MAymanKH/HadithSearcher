@@ -435,6 +435,7 @@ void main() {
       expect(find.byType(SettingsView), findsOneWidget);
 
       // Scroll to notifications controls.
+      final sectionHeading = find.text('الإشعارات والتحديثات');
       final notifToggle = find.byKey(const Key('settings-notifications-toggle'));
       final historyTile = find.byKey(const Key('settings-notification-history'));
       final updatesToggle = find.text('التحقق التلقائي من التحديثات');
@@ -442,11 +443,17 @@ void main() {
       await tester.scrollUntilVisible(updatesToggle, 200);
       await tester.pumpAndSettle();
 
+      expect(sectionHeading, findsOneWidget);
       expect(notifToggle, findsOneWidget);
       expect(historyTile, findsOneWidget);
       expect(updatesToggle, findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
 
-      // Verify ordering: Notifications -> Notification History -> Automatic update checks.
+      // Verify ordering: heading -> Notifications -> Notification History -> Automatic update checks.
+      expect(
+        tester.getTopLeft(sectionHeading).dy,
+        lessThan(tester.getTopLeft(notifToggle).dy),
+      );
       expect(
         tester.getTopLeft(notifToggle).dy,
         lessThan(tester.getTopLeft(historyTile).dy),

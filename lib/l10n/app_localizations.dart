@@ -158,6 +158,12 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get appearanceSettings;
 
+  /// No description provided for @notificationsAndUpdatesSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications and updates'**
+  String get notificationsAndUpdatesSettings;
+
   /// No description provided for @privacySettings.
   ///
   /// In en, this message translates to:

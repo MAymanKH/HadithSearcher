@@ -40,6 +40,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appearanceSettings => 'المظهر';
 
   @override
+  String get notificationsAndUpdatesSettings => 'الإشعارات والتحديثات';
+
+  @override
   String get privacySettings => 'الخصوصية والقياس الاختياري';
 
   @override

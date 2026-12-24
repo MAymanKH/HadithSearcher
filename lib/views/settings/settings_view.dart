@@ -44,7 +44,7 @@ class SettingsView extends StatelessWidget {
             child: Text(l10n.appearanceSettings, style: sectionTitleStyle),
           ),
           const AppearancePreferences(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 10),
           Padding(
             padding: sectionTitlePadding,
             child: Text(l10n.readingSettings, style: sectionTitleStyle),
@@ -53,7 +53,14 @@ class SettingsView extends StatelessWidget {
           _buildFontWeightSection(context, vm),
           _buildFontSizeSection(context, vm),
           _buildPaddingSection(context, vm),
-          const Divider(height: 24, indent: 24, endIndent: 24),
+          const SizedBox(height: 10),
+          Padding(
+            padding: sectionTitlePadding,
+            child: Text(
+              l10n.notificationsAndUpdatesSettings,
+              style: sectionTitleStyle,
+            ),
+          ),
           _settingsTile(
             context,
             SwitchListTile(
@@ -88,7 +95,7 @@ class SettingsView extends StatelessWidget {
             ),
           ),
           if (showPrivacy) ...[
-            const SizedBox(height: 12),
+            const Divider(height: 24, indent: 24, endIndent: 24),
             _settingsTile(
               context,
               ListTile(
