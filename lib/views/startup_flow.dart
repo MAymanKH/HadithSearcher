@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../core/theme/app_palettes.g.dart';
+import '../core/theme/app_theme.dart';
 import '../services/telemetry/telemetry_service.dart';
 import '../viewmodels/settings_viewmodel.dart';
 import '../widgets/update_prompt.dart';
@@ -35,9 +38,19 @@ class _StartupFlowState extends State<StartupFlow> {
     final telemetry = context.watch<TelemetryService>();
     final Widget page;
     if (_firstFrame || settings.isLoading) {
-      page = const Scaffold(
-        key: ValueKey('startup-splash'),
-        body: Center(child: AppLogo()),
+      final platformBrightness = MediaQuery.platformBrightnessOf(context);
+      final isDark = platformBrightness == Brightness.dark;
+      page = Scaffold(
+        key: const ValueKey('startup-splash'),
+        backgroundColor: isDark ? AppPalettes.black : AppPalettes.white,
+        body: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.systemUiOverlayStyle(platformBrightness),
+          child: Center(
+            child: AppLogo(
+              color: isDark ? AppPalettes.white : AppPalettes.black,
+            ),
+          ),
+        ),
       );
     } else if (!settings.welcomeCompleted) {
       page = const WelcomeView(key: ValueKey('welcome'));

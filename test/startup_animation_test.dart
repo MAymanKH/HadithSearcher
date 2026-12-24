@@ -4,11 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hadithsearcher/app.dart';
+import 'package:hadithsearcher/core/theme/app_palettes.g.dart';
+import 'package:hadithsearcher/models/settings.dart';
 import 'package:hadithsearcher/services/telemetry/telemetry_service.dart';
 import 'package:hadithsearcher/viewmodels/search_viewmodel.dart';
 import 'package:hadithsearcher/views/main_shell.dart';
 import 'package:hadithsearcher/views/privacy/telemetry_consent_view.dart';
 import 'package:hadithsearcher/views/welcome/welcome_view.dart';
+import 'package:hadithsearcher/widgets/app_logo.dart';
 
 import 'telemetry/fake_backend.dart';
 
@@ -99,6 +102,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(from), findsNothing);
     expect(pageOpacity(tester, to), 1);
+  }
+
+  for (final platformBrightness in Brightness.values) {
+    testWidgets(
+      'startup splash matches native splash colors in ${platformBrightness.name} mode',
+      (tester) async {
+        final ready = Completer<void>();
+        tester.platformDispatcher.platformBrightnessTestValue =
+            platformBrightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final oppositeThemeMode = platformBrightness == Brightness.dark
+            ? ThemeMode.light
+            : ThemeMode.dark;
+        final telemetry = TelemetryService(
+          preferences: await SharedPreferences.getInstance(),
+          backend: FakeBackend(),
+          policy: TelemetryPolicy.alwaysOn,
+        );
+        addTearDown(telemetry.dispose);
+        await tester.pumpWidget(
+          HadithSearcherApp(
+            initialThemeMode: oppositeThemeMode,
+            initialColorScheme: ColorSchemePreference.sepia,
+            telemetry: telemetry,
+            startupReady: ready.future,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final splash = tester.widget<Scaffold>(
+          find.byKey(const ValueKey('startup-splash')),
+        );
+        final logo = tester.widget<AppLogo>(
+          find.descendant(
+            of: find.byKey(const ValueKey('startup-splash')),
+            matching: find.byType(AppLogo),
+          ),
+        );
+        final isDark = platformBrightness == Brightness.dark;
+        expect(
+          splash.backgroundColor,
+          isDark ? AppPalettes.black : AppPalettes.white,
+        );
+        expect(logo.color, isDark ? AppPalettes.white : AppPalettes.black);
+        ready.complete();
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   }
 
   testWidgets(

@@ -3,8 +3,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 class AppLogo extends StatelessWidget {
   final double size;
+  final Color? color;
 
-  const AppLogo({super.key, this.size = 112});
+  const AppLogo({super.key, this.size = 112, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +14,7 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       colorFilter: ColorFilter.mode(
-        Theme.of(context).colorScheme.onSurface,
+        color ?? Theme.of(context).colorScheme.onSurface,
         BlendMode.srcIn,
       ),
       excludeFromSemantics: true,
