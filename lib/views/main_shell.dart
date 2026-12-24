@@ -8,6 +8,7 @@ import '../models/remote_notification.dart';
 import '../services/notification_service.dart';
 import '../services/telemetry/telemetry_service.dart';
 import '../services/shared_text_service.dart';
+import '../viewmodels/settings_viewmodel.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/update_prompt.dart';
 import 'about/about_view.dart';
@@ -38,6 +39,13 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _currentIndex = widget.initialIndex;
     _trackScreen(_currentIndex);
+    final settingsVm = context.read<SettingsViewModel?>();
+    if (settingsVm != null) {
+      TelemetryService.event(
+        'settings_snapshot',
+        settingsVm.settings.toTelemetryProperties(),
+      );
+    }
     SharedTextService.instance.addListener(_acceptSharedText);
     _notificationService = context.read<NotificationService?>();
     _notificationService?.addListener(_acceptNotificationAction);

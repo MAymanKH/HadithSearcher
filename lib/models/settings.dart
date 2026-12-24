@@ -51,6 +51,19 @@ class AppSettings {
   /// EdgeInsets based on padding value.
   EdgeInsets get paddingInsets => EdgeInsets.all(padding.toDouble());
 
+  Map<String, Object> toTelemetryProperties() => {
+    'theme': theme.name,
+    'color_scheme': colorScheme.name,
+    'language': language,
+    'font_family': fontFamily,
+    'font_weight': fontWeight.name,
+    'font_size': fontSize,
+    'padding': padding,
+    'automatic_update_checks': automaticUpdateChecks,
+    'notifications_enabled': notificationsEnabled,
+    'show_search_history': showSearchHistory,
+  };
+
   /// Creates a copy with updated values.
   AppSettings copyWith({
     ThemePreference? theme,

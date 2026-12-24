@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hadithsearcher/l10n/localization.dart';
 import 'package:hadithsearcher/models/remote_notification.dart';
+import 'package:hadithsearcher/models/settings.dart';
 import 'package:hadithsearcher/services/api_service.dart';
 import 'package:hadithsearcher/services/notification_service.dart';
 import 'package:hadithsearcher/services/settings_service.dart';
@@ -11,6 +12,7 @@ import 'package:hadithsearcher/services/update_service.dart';
 import 'package:hadithsearcher/viewmodels/search_viewmodel.dart';
 import 'package:hadithsearcher/viewmodels/settings_viewmodel.dart';
 import 'package:hadithsearcher/views/about/about_view.dart';
+import 'package:hadithsearcher/views/main_shell.dart';
 import 'package:hadithsearcher/views/notifications/notification_history_view.dart';
 import 'package:hadithsearcher/views/search/search_view.dart';
 import 'package:hadithsearcher/views/welcome/welcome_view.dart';
@@ -408,6 +410,52 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('main shell emits a settings_snapshot with all current settings', (
+    tester,
+  ) async {
+    final settings = SettingsViewModel();
+    final search = SearchViewModel();
+    addTearDown(settings.dispose);
+    addTearDown(search.dispose);
+    await settings.loadSettings();
+    await settings.setTheme(ThemePreference.dark);
+    await settings.setShowSearchHistory(false);
+    backend.events.clear();
+    backend.properties.clear();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: search),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MainShell(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final index = backend.events.indexOf('settings_snapshot');
+    expect(index, isNonNegative);
+    expect(backend.properties[index], {
+      'theme': 'dark',
+      'color_scheme': 'classic',
+      'language': 'ar',
+      'font_family': 'Roboto',
+      'font_weight': 'bold',
+      'font_size': 20,
+      'padding': 10,
+      'automatic_update_checks': true,
+      'notifications_enabled': true,
+      'show_search_history': false,
+    });
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _EmptySearchClient extends http.BaseClient {
