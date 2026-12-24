@@ -1,10 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/localization.dart';
+import '../models/remote_notification.dart';
+import '../services/notification_service.dart';
 import '../services/telemetry/telemetry_service.dart';
 import '../services/shared_text_service.dart';
+import '../widgets/app_snack_bar.dart';
+import '../widgets/update_prompt.dart';
 import 'about/about_view.dart';
 import 'favourites/favourites_view.dart';
+import 'notifications/notification_history_view.dart';
 import 'search/search_view.dart';
 import 'settings/settings_view.dart';
 
@@ -23,6 +31,7 @@ class _MainShellState extends State<MainShell> {
 
   SharedText? _sharedText;
   int _shareRevision = 0;
+  NotificationService? _notificationService;
 
   @override
   void initState() {
@@ -30,7 +39,12 @@ class _MainShellState extends State<MainShell> {
     _currentIndex = widget.initialIndex;
     _trackScreen(_currentIndex);
     SharedTextService.instance.addListener(_acceptSharedText);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _acceptSharedText());
+    _notificationService = context.read<NotificationService?>();
+    _notificationService?.addListener(_acceptNotificationAction);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _acceptSharedText();
+      _acceptNotificationAction();
+    });
   }
 
   void _acceptSharedText() {
@@ -46,9 +60,51 @@ class _MainShellState extends State<MainShell> {
     _trackScreen(0);
   }
 
+  void _acceptNotificationAction() {
+    if (!mounted) return;
+    final service = _notificationService;
+    if (service == null) return;
+    final action = service.takePendingAction();
+    if (action == null) return;
+    switch (action.action) {
+      case NotificationActionType.search:
+        SharedTextService.instance.submitSearch(action.body, autoSearch: true);
+      case NotificationActionType.update:
+        unawaited(checkForUpdates(context));
+      case NotificationActionType.url:
+        final url = action.url;
+        if (url != null) {
+          unawaited(_openNotificationUrl(service, url));
+        }
+      case NotificationActionType.none:
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const NotificationHistoryView()),
+        );
+    }
+  }
+
+  Future<void> _openNotificationUrl(
+    NotificationService service,
+    Uri url,
+  ) async {
+    try {
+      if (await service.openUrl(url)) return;
+    } catch (_) {
+      // Device may have no app capable of opening this link.
+    }
+    if (mounted) {
+      showAppSnackBar(
+        context,
+        SnackBar(content: Text(context.l10n.linkOpenFailed)),
+      );
+    }
+  }
+
   @override
   void dispose() {
     SharedTextService.instance.removeListener(_acceptSharedText);
+    _notificationService?.removeListener(_acceptNotificationAction);
     super.dispose();
   }
 

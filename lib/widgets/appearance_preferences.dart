@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/localization.dart';
 import '../models/settings.dart';
+import '../services/notification_service.dart';
 import '../viewmodels/settings_viewmodel.dart';
 import 'app_dropdown.dart';
 import 'color_scheme_card_preview.dart';
@@ -22,7 +23,16 @@ class AppearancePreferences extends StatelessWidget {
           title: context.l10n.language,
           value: vm.settings.language,
           onChanged: (value) {
-            if (value != null) vm.setLanguage(value);
+            if (value != null) {
+              vm.setLanguage(value);
+              if (vm.notificationsSetupCompleted) {
+                context.read<NotificationService?>()?.configure(
+                  enabled: vm.settings.notificationsEnabled,
+                  language: value,
+                  resetBaseline: false,
+                );
+              }
+            }
           },
           items: [
             DropdownMenuItem(

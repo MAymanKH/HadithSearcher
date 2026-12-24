@@ -11,8 +11,10 @@ class SettingsViewModel extends ChangeNotifier {
   AppSettings _settings = AppSettings.defaults;
   bool _isLoading = true;
   bool _welcomeCompleted = false;
+  bool _notificationsSetupCompleted = false;
 
   bool get welcomeCompleted => _welcomeCompleted;
+  bool get notificationsSetupCompleted => _notificationsSetupCompleted;
   Locale get locale => Locale(_settings.language);
 
   /// Current settings.
@@ -61,6 +63,8 @@ class SettingsViewModel extends ChangeNotifier {
 
     _settings = await _settingsService.getSettings();
     _welcomeCompleted = await _settingsService.hasCompletedWelcome();
+    _notificationsSetupCompleted = await _settingsService
+        .hasCompletedNotificationsSetup();
 
     _isLoading = false;
     notifyListeners();
@@ -82,10 +86,29 @@ class SettingsViewModel extends ChangeNotifier {
     return true;
   }
 
+  Future<bool> completeNotificationsSetup({required bool enabled}) async {
+    if (!await _settingsService.completeNotificationsSetup(enabled: enabled)) {
+      return false;
+    }
+    _notificationsSetupCompleted = true;
+    _settings = _settings.copyWith(notificationsEnabled: enabled);
+    notifyListeners();
+    return true;
+  }
+
   Future<void> setAutomaticUpdateChecks(bool enabled) async {
     if (!await _settingsService.updateAutomaticUpdateChecks(enabled)) return;
     _settings = _settings.copyWith(automaticUpdateChecks: enabled);
     notifyListeners();
+  }
+
+  Future<bool> setNotificationsEnabled(bool enabled) async {
+    if (!await _settingsService.updateNotificationsEnabled(enabled)) {
+      return false;
+    }
+    _settings = _settings.copyWith(notificationsEnabled: enabled);
+    notifyListeners();
+    return true;
   }
 
   /// Update theme preference.

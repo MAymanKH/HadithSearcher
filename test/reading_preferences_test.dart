@@ -115,13 +115,16 @@ void main() {
     await settings.setPadding(15);
     await tester.pumpAndSettle();
     expect(restoreIcons, findsNWidgets(4));
-    final updateSwitch = find.byType(SwitchListTile);
-    expect(tester.widget<SwitchListTile>(updateSwitch).subtitle, isNull);
+    final updateSwitch = find.widgetWithText(
+      SwitchListTile,
+      'التحقق التلقائي من التحديثات',
+    );
     await tester.scrollUntilVisible(
       updateSwitch,
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(tester.widget<SwitchListTile>(updateSwitch).subtitle, isNull);
     await tester.tap(updateSwitch);
     await tester.pumpAndSettle();
     expect(settings.settings.automaticUpdateChecks, isFalse);

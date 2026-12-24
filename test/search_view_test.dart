@@ -38,10 +38,9 @@ void main() {
     tester.view.physicalSize = Size(width, 850);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await (await SharedPreferences.getInstance()).setBool(
-      'welcomeCompleted',
-      true,
-    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('welcomeCompleted', true);
+    await prefs.setBool('notificationsSetupCompleted', true);
     final telemetry = TelemetryService(
       preferences: await SharedPreferences.getInstance(),
       backend: FakeBackend(),

@@ -31,6 +31,7 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       await preferences.clear();
       await preferences.setBool('welcomeCompleted', true);
+      await preferences.setBool('notificationsSetupCompleted', true);
       final path = join(await getDatabasesPath(), 'hadithsearcher.db');
       await deleteDatabase(path);
       final legacy = await openDatabase(

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/localization.dart';
 import 'app_snack_bar.dart';
+import '../services/notification_service.dart';
 import '../services/update_service.dart';
+import '../viewmodels/settings_viewmodel.dart';
 
 Future<void> checkForUpdates(
   BuildContext context, {
@@ -131,6 +135,14 @@ class _UpdatePromptState extends State<UpdatePrompt>
     if (!mounted || _checking) return;
     _checking = true;
     try {
+      final settingsVm = context.read<SettingsViewModel?>();
+      final notifications = context.read<NotificationService?>();
+      if (settingsVm != null &&
+          notifications != null &&
+          settingsVm.notificationsSetupCompleted &&
+          settingsVm.settings.notificationsEnabled) {
+        unawaited(notifications.syncForeground());
+      }
       await checkForUpdates(context, automatic: true);
     } finally {
       _checking = false;

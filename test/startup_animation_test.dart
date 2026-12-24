@@ -177,6 +177,7 @@ void main() {
     ) async {
       SharedPreferences.setMockInitialValues({
         'welcomeCompleted': true,
+        'notificationsSetupCompleted': true,
         TelemetryService.consentKey: const TelemetryConsent(
           decided: true,
         ).encode(),
@@ -218,7 +219,10 @@ void main() {
   testWidgets(
     'search icon and text fade together without restarting on rebuild',
     (tester) async {
-      SharedPreferences.setMockInitialValues({'welcomeCompleted': true});
+      SharedPreferences.setMockInitialValues({
+        'welcomeCompleted': true,
+        'notificationsSetupCompleted': true,
+      });
       await mount(tester, TelemetryPolicy.alwaysOn);
       await waitFor(tester, MainShell);
       expect(iconOpacity(tester), 0);

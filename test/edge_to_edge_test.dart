@@ -19,6 +19,7 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       await preferences.clear();
       await preferences.setBool('welcomeCompleted', true);
+      await preferences.setBool('notificationsSetupCompleted', true);
       await preferences.setString('theme', brightness.name);
       final telemetry = TelemetryService(
         preferences: preferences,
@@ -68,6 +69,7 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       await preferences.clear();
       await preferences.setBool('welcomeCompleted', true);
+      await preferences.setBool('notificationsSetupCompleted', true);
       final telemetry = TelemetryService(
         preferences: preferences,
         backend: FakeBackend(),
@@ -118,6 +120,7 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     await preferences.clear();
     await preferences.setBool('welcomeCompleted', true);
+    await preferences.setBool('notificationsSetupCompleted', true);
     final telemetry = TelemetryService(
       preferences: preferences,
       backend: FakeBackend(),

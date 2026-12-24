@@ -132,6 +132,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({
       'welcomeCompleted': true,
+      'notificationsSetupCompleted': true,
       'searchWay.code': 'p',
       'searchWay': 'بحث مطابق',
       'searchGrade': 'أحاديث صحيحة',

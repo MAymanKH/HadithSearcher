@@ -113,6 +113,7 @@ Future<RenderRepaintBoundary> _openApp(
   final preferences = await SharedPreferences.getInstance();
   await preferences.clear();
   await preferences.setBool('welcomeCompleted', true);
+  await preferences.setBool('notificationsSetupCompleted', true);
   await preferences.setString(
     TelemetryService.consentKey,
     const TelemetryConsent(decided: true).encode(),

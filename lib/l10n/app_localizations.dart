@@ -1165,6 +1165,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Automatic update checks'**
   String get automaticUpdateChecks;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @notificationHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification history'**
+  String get notificationHistory;
+
+  /// No description provided for @notificationsSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsSetupTitle;
+
+  /// No description provided for @notificationsSetupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive hadiths, app updates, and announcements. You can change this anytime in Settings.'**
+  String get notificationsSetupDescription;
+
+  /// No description provided for @notificationsPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are turned off in system settings.'**
+  String get notificationsPermissionDenied;
+
+  /// No description provided for @openSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// No description provided for @searchHadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Search hadith'**
+  String get searchHadith;
+
+  /// No description provided for @openLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get openLink;
+
+  /// No description provided for @linkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link.'**
+  String get linkOpenFailed;
+
+  /// No description provided for @emptyNotificationHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get emptyNotificationHistory;
+
+  /// No description provided for @notificationHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load notifications. Pull down to try again.'**
+  String get notificationHistoryLoadFailed;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
 }
 
 class _AppLocalizationsDelegate

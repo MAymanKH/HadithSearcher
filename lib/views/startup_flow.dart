@@ -8,6 +8,7 @@ import '../viewmodels/settings_viewmodel.dart';
 import '../widgets/update_prompt.dart';
 import '../widgets/app_logo.dart';
 import 'main_shell.dart';
+import 'notifications/notification_setup_view.dart';
 import 'privacy/telemetry_consent_view.dart';
 import 'welcome/welcome_view.dart';
 
@@ -58,6 +59,10 @@ class _StartupFlowState extends State<StartupFlow> {
       page = const TelemetryConsentView(
         key: ValueKey('consent'),
         firstLaunch: true,
+      );
+    } else if (!settings.notificationsSetupCompleted) {
+      page = const NotificationSetupView(
+        key: ValueKey('notifications-setup'),
       );
     } else {
       page = const UpdatePrompt(key: ValueKey('main'), child: MainShell());

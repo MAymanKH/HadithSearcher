@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'app.dart';
 import 'services/shared_text_service.dart';
 import 'services/database_service.dart';
+import 'services/notification_service.dart';
 import 'services/settings_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/telemetry/telemetry_service.dart';
@@ -54,12 +55,22 @@ void main() async {
   // Load appearance before the first Flutter frame.
   final settingsService = SettingsService();
   final initialSettings = await settingsService.getSettings();
+  final notificationsSetupCompleted = await settingsService
+      .hasCompletedNotificationsSetup();
+
+  final notificationService = NotificationService();
+  await notificationService.initialize(
+    enabled: initialSettings.notificationsEnabled,
+    language: initialSettings.language,
+    setupCompleted: notificationsSetupCompleted,
+  );
 
   runApp(
     HadithSearcherApp(
       initialThemeMode: initialSettings.themeMode,
       initialColorScheme: initialSettings.colorScheme,
       telemetry: telemetry,
+      notificationService: notificationService,
       startupReady: binding.waitUntilFirstFrameRasterized.then(
         (_) => Future<void>.delayed(const Duration(milliseconds: 200)),
       ),

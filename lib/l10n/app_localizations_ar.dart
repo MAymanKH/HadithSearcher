@@ -581,4 +581,46 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get automaticUpdateChecks => 'التحقق التلقائي من التحديثات';
+
+  @override
+  String get notifications => 'الإشعارات';
+
+  @override
+  String get notificationHistory => 'سجل الإشعارات';
+
+  @override
+  String get notificationsSetupTitle => 'الإشعارات';
+
+  @override
+  String get notificationsSetupDescription =>
+      'استقبل أحاديث وتحديثات التطبيق والتنبيهات. يمكنك تغيير هذا في أي وقت من الإعدادات.';
+
+  @override
+  String get notificationsPermissionDenied =>
+      'الإشعارات متوقفة في إعدادات النظام.';
+
+  @override
+  String get openSettings => 'فتح الإعدادات';
+
+  @override
+  String get searchHadith => 'البحث عن الحديث';
+
+  @override
+  String get openLink => 'فتح الرابط';
+
+  @override
+  String get linkOpenFailed => 'تعذر فتح الرابط.';
+
+  @override
+  String get emptyNotificationHistory => 'لا توجد إشعارات بعد';
+
+  @override
+  String get notificationHistoryLoadFailed =>
+      'تعذر تحميل الإشعارات. اسحب للأسفل للمحاولة مرة أخرى.';
+
+  @override
+  String get today => 'اليوم';
+
+  @override
+  String get yesterday => 'أمس';
 }

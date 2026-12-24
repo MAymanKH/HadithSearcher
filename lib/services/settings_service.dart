@@ -17,6 +17,9 @@ class SettingsService {
   static const String _languageKey = 'language';
   static const String _welcomeKey = 'welcomeCompleted';
   static const String _automaticUpdateChecksKey = 'automaticUpdateChecks';
+  static const String _notificationsEnabledKey = 'notificationsEnabled';
+  static const String _notificationsSetupCompletedKey =
+      'notificationsSetupCompleted';
 
   /// Initialize SharedPreferences instance.
   Future<SharedPreferences> get prefs async {
@@ -40,6 +43,7 @@ class SettingsService {
         fontSize: p.getInt(_fontSizeKey) ?? 20,
         padding: p.getInt(_paddingKey) ?? 10,
         automaticUpdateChecks: p.getBool(_automaticUpdateChecksKey) ?? true,
+        notificationsEnabled: p.getBool(_notificationsEnabledKey) ?? true,
       );
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.getSettings');
@@ -60,11 +64,27 @@ class SettingsService {
   Future<bool> completeWelcome() async =>
       (await prefs).setBool(_welcomeKey, true);
 
+  Future<bool> hasCompletedNotificationsSetup() async =>
+      (await prefs).getBool(_notificationsSetupCompletedKey) ?? false;
+
+  Future<bool> completeNotificationsSetup({required bool enabled}) async {
+    final p = await prefs;
+    final savedEnabled = await p.setBool(_notificationsEnabledKey, enabled);
+    final savedCompleted = await p.setBool(
+      _notificationsSetupCompletedKey,
+      true,
+    );
+    return savedEnabled && savedCompleted;
+  }
+
   Future<bool> updateLanguage(String language) async =>
       (await prefs).setString(_languageKey, language);
 
   Future<bool> updateAutomaticUpdateChecks(bool enabled) async =>
       (await prefs).setBool(_automaticUpdateChecksKey, enabled);
+
+  Future<bool> updateNotificationsEnabled(bool enabled) async =>
+      (await prefs).setBool(_notificationsEnabledKey, enabled);
 
   /// Update theme setting.
   Future<bool> updateTheme(ThemePreference theme) async {
@@ -147,6 +167,7 @@ class SettingsService {
       await p.setInt(_fontSizeKey, 20);
       await p.setInt(_paddingKey, 10);
       await p.setBool(_automaticUpdateChecksKey, true);
+      await p.setBool(_notificationsEnabledKey, true);
       return true;
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.resetSettings');

@@ -42,6 +42,14 @@ class SharedTextService extends ChangeNotifier {
     notifyListeners();
   }
 
+  void submitSearch(String text, {bool autoSearch = true}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    _pending = (text: trimmed, autoSearch: autoSearch);
+    _revision++;
+    notifyListeners();
+  }
+
   SharedText? takePendingText() {
     final text = _pending;
     _pending = null;

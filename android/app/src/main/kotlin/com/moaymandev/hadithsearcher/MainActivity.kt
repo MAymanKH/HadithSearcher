@@ -1,21 +1,61 @@
 package com.moaymandev.hadithsearcher
 
-import android.os.Bundle
-import android.os.Build
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.moaymandev.hadithsearcher.notifications.NotificationEngine
+import com.moaymandev.hadithsearcher.notifications.NotificationPoster
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.sentry.Sentry
 import io.sentry.protocol.User
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var sharedTextChannel: MethodChannel? = null
     private var pendingSharedText: Map<String, Any>? = null
     private var shareListenerReady = false
+    private var notificationsChannel: MethodChannel? = null
+    private var pendingNotificationAction: Map<String, Any?>? = null
+    private var notificationListenerReady = false
+    private var pendingPermissionResult: MethodChannel.Result? = null
+    private val notificationExecutor = Executors.newSingleThreadExecutor()
     private var replayPlatform: ReplayPlatform? = null
+
+    private fun receiveNotificationIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.getStringExtra(NotificationPoster.EXTRA_NOTIFICATION_ACTION) ?: return
+        val id = if (intent.hasExtra(NotificationPoster.EXTRA_NOTIFICATION_ID)) {
+            intent.getIntExtra(NotificationPoster.EXTRA_NOTIFICATION_ID, -1).takeIf { it > 0 }
+        } else {
+            null
+        }
+        val body = intent.getStringExtra(NotificationPoster.EXTRA_NOTIFICATION_BODY).orEmpty()
+        val url = intent.getStringExtra(NotificationPoster.EXTRA_NOTIFICATION_URL)
+        val payload = mapOf<String, Any?>(
+            "id" to id,
+            "action" to action,
+            "body" to body,
+            "url" to url,
+        )
+        if (notificationListenerReady) {
+            notificationsChannel?.invokeMethod("notificationAction", payload)
+        } else {
+            pendingNotificationAction = payload
+        }
+        intent.removeExtra(NotificationPoster.EXTRA_NOTIFICATION_ID)
+        intent.removeExtra(NotificationPoster.EXTRA_NOTIFICATION_ACTION)
+        intent.removeExtra(NotificationPoster.EXTRA_NOTIFICATION_BODY)
+        intent.removeExtra(NotificationPoster.EXTRA_NOTIFICATION_URL)
+    }
 
     private fun receiveSharedText(intent: Intent?) {
         if (intent?.type != "text/plain") return
@@ -39,12 +79,29 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         receiveSharedText(intent)
+        receiveNotificationIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
         receiveSharedText(intent)
+        receiveNotificationIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(granted)
+            pendingPermissionResult = null
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -68,6 +125,91 @@ class MainActivity : FlutterActivity() {
                 pendingSharedText = null
             } else {
                 result.notImplemented()
+            }
+        }
+        notificationsChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/notifications")
+        notificationsChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "requestPermission" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        result.success(NotificationPoster.hasNotificationPermission(this))
+                    } else if (ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        result.success(true)
+                    } else {
+                        pendingPermissionResult?.success(false)
+                        pendingPermissionResult = result
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            NOTIFICATION_PERMISSION_REQUEST_CODE,
+                        )
+                    }
+                }
+                "hasPermission" -> {
+                    result.success(NotificationPoster.hasNotificationPermission(this))
+                }
+                "openNotificationSettings" -> {
+                    val settingsIntent = Intent().apply {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            action = "android.settings.APP_NOTIFICATION_SETTINGS"
+                            putExtra("app_package", packageName)
+                            putExtra("app_uid", applicationInfo.uid)
+                        }
+                    }
+                    runCatching { startActivity(settingsIntent) }
+                    result.success(null)
+                }
+                "configure" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    val language = call.argument<String>("language") ?: "ar"
+                    val feedUrl = call.argument<String>("feedUrl").orEmpty()
+                    val resetBaseline = call.argument<Boolean>("resetBaseline") ?: false
+                    notificationExecutor.execute {
+                        NotificationEngine.configure(
+                            context = applicationContext,
+                            enabled = enabled,
+                            language = language,
+                            feedUrl = feedUrl,
+                            resetBaseline = resetBaseline,
+                        )
+                        runOnUiThread { result.success(null) }
+                    }
+                }
+                "syncForeground" -> {
+                    val force = call.argument<Boolean>("force") ?: false
+                    notificationExecutor.execute {
+                        NotificationEngine.sync(
+                            context = applicationContext,
+                            isForeground = true,
+                            force = force,
+                            deliverNotifications = true,
+                        )
+                        runOnUiThread { result.success(null) }
+                    }
+                }
+                "getHistoryJson" -> {
+                    val forceRefresh = call.argument<Boolean>("forceRefresh") ?: false
+                    notificationExecutor.execute {
+                        val json = NotificationEngine.getHistoryJson(
+                            context = applicationContext,
+                            forceRefresh = forceRefresh,
+                        )
+                        runOnUiThread { result.success(json) }
+                    }
+                }
+                "consumePendingAction" -> {
+                    notificationListenerReady = true
+                    result.success(pendingNotificationAction)
+                    pendingNotificationAction = null
+                }
+                else -> result.notImplemented()
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/telemetry")
@@ -143,6 +285,18 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         replayPlatform?.close()
         replayPlatform = null
+        notificationListenerReady = false
+        notificationsChannel?.setMethodCallHandler(null)
+        notificationsChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        notificationExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
     }
 }

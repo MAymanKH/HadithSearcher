@@ -587,4 +587,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get automaticUpdateChecks => 'Automatic update checks';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get notificationHistory => 'Notification history';
+
+  @override
+  String get notificationsSetupTitle => 'Notifications';
+
+  @override
+  String get notificationsSetupDescription =>
+      'Receive hadiths, app updates, and announcements. You can change this anytime in Settings.';
+
+  @override
+  String get notificationsPermissionDenied =>
+      'Notifications are turned off in system settings.';
+
+  @override
+  String get openSettings => 'Open settings';
+
+  @override
+  String get searchHadith => 'Search hadith';
+
+  @override
+  String get openLink => 'Open link';
+
+  @override
+  String get linkOpenFailed => 'Could not open the link.';
+
+  @override
+  String get emptyNotificationHistory => 'No notifications yet';
+
+  @override
+  String get notificationHistoryLoadFailed =>
+      'Could not load notifications. Pull down to try again.';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
 }

@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import '../../l10n/localization.dart';
 import '../../widgets/app_bar_back_button.dart';
 import '../../widgets/app_dropdown.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/appearance_preferences.dart';
 import '../../models/settings.dart';
 import '../../viewmodels/settings_viewmodel.dart';
+import '../../services/notification_service.dart';
 import '../../services/telemetry/telemetry_service.dart';
+import '../notifications/notification_history_view.dart';
 import '../privacy/telemetry_consent_view.dart';
 
 class SettingsView extends StatelessWidget {
@@ -54,6 +57,31 @@ class SettingsView extends StatelessWidget {
           _settingsTile(
             context,
             SwitchListTile(
+              key: const Key('settings-notifications-toggle'),
+              title: Text(l10n.notifications),
+              value: vm.settings.notificationsEnabled,
+              onChanged: (enabled) => _toggleNotifications(context, vm, enabled),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _settingsTile(
+            context,
+            ListTile(
+              key: const Key('settings-notification-history'),
+              title: Text(l10n.notificationHistory),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const NotificationHistoryView(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _settingsTile(
+            context,
+            SwitchListTile(
               title: Text(l10n.automaticUpdateChecks),
               value: vm.settings.automaticUpdateChecks,
               onChanged: vm.setAutomaticUpdateChecks,
@@ -77,6 +105,46 @@ class SettingsView extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Future<void> _toggleNotifications(
+    BuildContext context,
+    SettingsViewModel vm,
+    bool enabled,
+  ) async {
+    final notifications = context.read<NotificationService?>();
+    if (enabled) {
+      final granted = notifications == null
+          ? true
+          : await notifications.requestPermission();
+      if (!granted) {
+        if (!context.mounted) return;
+        showAppSnackBar(
+          context,
+          SnackBar(
+            content: Text(context.l10n.notificationsPermissionDenied),
+            action: SnackBarAction(
+              label: context.l10n.openSettings,
+              onPressed: () => notifications?.openNotificationSettings(),
+            ),
+          ),
+        );
+        return;
+      }
+      await vm.setNotificationsEnabled(true);
+      await notifications?.configure(
+        enabled: true,
+        language: vm.settings.language,
+        resetBaseline: true,
+      );
+      return;
+    }
+    await vm.setNotificationsEnabled(false);
+    await notifications?.configure(
+      enabled: false,
+      language: vm.settings.language,
+      resetBaseline: false,
     );
   }
 

@@ -28,6 +28,7 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     await preferences.clear();
     await preferences.setBool('welcomeCompleted', true);
+    await preferences.setBool('notificationsSetupCompleted', true);
     await deleteDatabase('${await getDatabasesPath()}/hadithsearcher.db');
     final telemetry = TelemetryService(
       preferences: preferences,

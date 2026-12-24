@@ -290,5 +290,18 @@
       }
     }
   },
-  "automaticUpdateChecks": "Automatic update checks"
+  "automaticUpdateChecks": "Automatic update checks",
+  "notifications": "Notifications",
+  "notificationHistory": "Notification history",
+  "notificationsSetupTitle": "Notifications",
+  "notificationsSetupDescription": "Receive hadiths, app updates, and announcements. You can change this anytime in Settings.",
+  "notificationsPermissionDenied": "Notifications are turned off in system settings.",
+  "openSettings": "Open settings",
+  "searchHadith": "Search hadith",
+  "openLink": "Open link",
+  "linkOpenFailed": "Could not open the link.",
+  "emptyNotificationHistory": "No notifications yet",
+  "notificationHistoryLoadFailed": "Could not load notifications. Pull down to try again.",
+  "today": "Today",
+  "yesterday": "Yesterday"
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/localization.dart';
+import '../../services/notification_service.dart';
 import '../../viewmodels/settings_viewmodel.dart';
 import '../../services/telemetry/telemetry_service.dart';
 import '../../widgets/app_logo.dart';
@@ -29,8 +30,24 @@ class _WelcomeViewState extends State<WelcomeView> {
       _failed = false;
     });
     try {
-      final saved = await context.read<SettingsViewModel>().completeWelcome();
-      if (mounted) setState(() => _failed = !saved);
+      final settingsVm = context.read<SettingsViewModel>();
+      final notifications = context.read<NotificationService>();
+      var effectiveNotifications = settingsVm.settings.notificationsEnabled;
+      if (effectiveNotifications) {
+        effectiveNotifications = await notifications.requestPermission();
+      }
+      await notifications.configure(
+        enabled: effectiveNotifications,
+        language: settingsVm.settings.language,
+        resetBaseline: true,
+      );
+      final savedNotifications = await settingsVm.completeNotificationsSetup(
+        enabled: effectiveNotifications,
+      );
+      final savedWelcome = savedNotifications
+          ? await settingsVm.completeWelcome()
+          : false;
+      if (mounted) setState(() => _failed = !savedWelcome);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -91,7 +108,37 @@ class _WelcomeViewState extends State<WelcomeView> {
                     const SizedBox(height: 24),
                     AbsorbPointer(
                       absorbing: _saving,
-                      child: const AppearancePreferences(),
+                      child: Column(
+                        children: [
+                          const AppearancePreferences(),
+                          const SizedBox(height: 8),
+                          _preferenceToggle(
+                            context,
+                            key: const Key('welcome-notifications-toggle'),
+                            title: l.notifications,
+                            value: context
+                                .watch<SettingsViewModel>()
+                                .settings
+                                .notificationsEnabled,
+                            onChanged: (value) => context
+                                .read<SettingsViewModel>()
+                                .setNotificationsEnabled(value),
+                          ),
+                          const SizedBox(height: 12),
+                          _preferenceToggle(
+                            context,
+                            key: const Key('welcome-updates-toggle'),
+                            title: l.automaticUpdateChecks,
+                            value: context
+                                .watch<SettingsViewModel>()
+                                .settings
+                                .automaticUpdateChecks,
+                            onChanged: (value) => context
+                                .read<SettingsViewModel>()
+                                .setAutomaticUpdateChecks(value),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _content(
@@ -129,6 +176,37 @@ class _WelcomeViewState extends State<WelcomeView> {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _preferenceToggle(
+    BuildContext context, {
+    required Key key,
+    required String title,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final decoration = Theme.of(context).inputDecorationTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: decoration.fillColor,
+        shape: decoration.enabledBorder,
+        clipBehavior: Clip.antiAlias,
+        child: ListTileTheme(
+          data: ListTileTheme.of(context).copyWith(
+            titleTextStyle: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontSize: 18),
+          ),
+          child: SwitchListTile(
+            key: key,
+            title: Text(title),
+            value: value,
+            onChanged: onChanged,
           ),
         ),
       ),

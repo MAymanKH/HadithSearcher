@@ -10,6 +10,7 @@ class AppSettings {
   final int fontSize;
   final int padding;
   final bool automaticUpdateChecks;
+  final bool notificationsEnabled;
 
   const AppSettings({
     this.theme = ThemePreference.system,
@@ -20,6 +21,7 @@ class AppSettings {
     this.fontSize = 20,
     this.padding = 10,
     this.automaticUpdateChecks = true,
+    this.notificationsEnabled = true,
   });
 
   /// Creates settings from database row.
@@ -57,6 +59,7 @@ class AppSettings {
     int? fontSize,
     int? padding,
     bool? automaticUpdateChecks,
+    bool? notificationsEnabled,
   }) {
     return AppSettings(
       theme: theme ?? this.theme,
@@ -68,6 +71,7 @@ class AppSettings {
       padding: padding ?? this.padding,
       automaticUpdateChecks:
           automaticUpdateChecks ?? this.automaticUpdateChecks,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     );
   }
 }

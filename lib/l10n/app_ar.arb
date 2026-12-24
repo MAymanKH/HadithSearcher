@@ -184,5 +184,18 @@
       }
     }
   },
-  "automaticUpdateChecks": "التحقق التلقائي من التحديثات"
+  "automaticUpdateChecks": "التحقق التلقائي من التحديثات",
+  "notifications": "الإشعارات",
+  "notificationHistory": "سجل الإشعارات",
+  "notificationsSetupTitle": "الإشعارات",
+  "notificationsSetupDescription": "استقبل أحاديث وتحديثات التطبيق والتنبيهات. يمكنك تغيير هذا في أي وقت من الإعدادات.",
+  "notificationsPermissionDenied": "الإشعارات متوقفة في إعدادات النظام.",
+  "openSettings": "فتح الإعدادات",
+  "searchHadith": "البحث عن الحديث",
+  "openLink": "فتح الرابط",
+  "linkOpenFailed": "تعذر فتح الرابط.",
+  "emptyNotificationHistory": "لا توجد إشعارات بعد",
+  "notificationHistoryLoadFailed": "تعذر تحميل الإشعارات. اسحب للأسفل للمحاولة مرة أخرى.",
+  "today": "اليوم",
+  "yesterday": "أمس"
 }
