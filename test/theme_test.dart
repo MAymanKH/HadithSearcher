@@ -155,6 +155,8 @@ void main() {
           : 4.5;
       test('$name text and control contrast', () {
         expect(theme.brightness, brightness);
+        final linkColor = theme.extension<AppLinkTheme>()!.color;
+        expect(linkColor, isNot(colors.onSurface));
         for (final background in [
           colors.surface,
           colors.surfaceContainer,
@@ -164,6 +166,7 @@ void main() {
             colors.onSurface,
             colors.onSurfaceVariant,
             colors.primary,
+            linkColor,
             colors.error,
           ]) {
             expect(

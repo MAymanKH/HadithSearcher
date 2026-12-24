@@ -14,6 +14,19 @@ class AppPalettes {
     Brightness brightness,
   ) => _schemes[palette]![brightness]!;
 
+  static Color linkColor(
+    ColorSchemePreference palette,
+    Brightness brightness,
+  ) =>
+      _linkColors[palette]?[brightness] ?? resolve(palette, brightness).primary;
+
+  static const _linkColors = <ColorSchemePreference, Map<Brightness, Color>>{
+    ColorSchemePreference.classic: {
+      Brightness.light: Color(0xFF595C64),
+      Brightness.dark: Color(0xFFA8A4B0),
+    },
+  };
+
   static const _schemes = <ColorSchemePreference, Map<Brightness, ColorScheme>>{
     ColorSchemePreference.classic: {
       Brightness.light: ColorScheme(

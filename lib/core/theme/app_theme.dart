@@ -1,11 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../models/settings.dart';
 import 'app_palettes.g.dart';
+
+/// Theme extension for hyperlink text color.
+class AppLinkTheme extends ThemeExtension<AppLinkTheme> {
+  final Color color;
+
+  const AppLinkTheme({required this.color});
+
+  @override
+  AppLinkTheme copyWith({Color? color}) =>
+      AppLinkTheme(color: color ?? this.color);
+
+  @override
+  AppLinkTheme lerp(ThemeExtension<AppLinkTheme>? other, double t) {
+    if (other is! AppLinkTheme) return this;
+    return AppLinkTheme(color: Color.lerp(color, other.color, t) ?? color);
+  }
+}
 
 /// Component color policy. Raw palette values live in colors.json.
 class AppTheme {
   AppTheme._();
+
+  static Color linkColor(BuildContext context) =>
+      Theme.of(context).extension<AppLinkTheme>()?.color ??
+      Theme.of(context).colorScheme.primary;
 
   static ThemeData get lightTheme =>
       build(ColorSchemePreference.classic, Brightness.light);
@@ -74,6 +96,9 @@ class AppTheme {
       useMaterial3: true,
       fontFamily: 'Cairo',
       colorScheme: colors,
+      extensions: [
+        AppLinkTheme(color: AppPalettes.linkColor(palette, brightness)),
+      ],
       scaffoldBackgroundColor: colors.surface,
       canvasColor: colors.surface,
       cardColor: colors.surfaceContainer,

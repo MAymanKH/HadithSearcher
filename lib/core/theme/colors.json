@@ -18,7 +18,8 @@
         },
         "accent": {
           "primary": "#000000",
-          "onPrimary": "#FFFFFF"
+          "onPrimary": "#FFFFFF",
+          "link": "#595C64"
         },
         "boundaries": {
           "outline": "#656970",
@@ -43,7 +44,8 @@
         },
         "accent": {
           "primary": "#FFFFFF",
-          "onPrimary": "#000000"
+          "onPrimary": "#000000",
+          "link": "#A8A4B0"
         },
         "boundaries": {
           "outline": "#9B97A1",

@@ -6,6 +6,7 @@ import '../../l10n/localization.dart';
 import '../../widgets/app_bar_back_button.dart';
 import '../../widgets/app_snack_bar.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/theme/app_theme.dart';
 import '../../widgets/app_logo.dart';
 import '../../services/telemetry/telemetry_service.dart';
 
@@ -208,6 +209,9 @@ class _TelemetryConsentViewState extends State<TelemetryConsentView> {
                         const SizedBox(height: 8),
                         TextButton(
                           onPressed: _openPrivacyPolicy,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.linkColor(context),
+                          ),
                           child: Text(context.l10n.privacyPolicy),
                         ),
                       ],

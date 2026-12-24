@@ -33,6 +33,9 @@ def outputs():
         'boundaries': {'outline', 'outlineVariant'},
         'feedback': {'error', 'onError', 'errorContainer', 'onErrorContainer'},
     }
+    optional_roles = {
+        'accent': {'link'},
+    }
     for name, variants in data['palettes'].items():
         if set(variants) != {'light', 'dark'}:
             raise ValueError(f'{name} needs light and dark variants')
@@ -40,7 +43,9 @@ def outputs():
             if set(categories) != set(expected_roles):
                 raise ValueError(f'{name}/{brightness}: unexpected color categories')
             for category, expected in expected_roles.items():
-                if set(categories[category]) != expected:
+                actual = set(categories[category])
+                allowed = expected | optional_roles.get(category, set())
+                if not (expected <= actual <= allowed):
                     raise ValueError(f'{name}/{brightness}/{category}: incorrect roles')
                 for value in categories[category].values():
                     dart_color(value)
@@ -58,6 +63,25 @@ def outputs():
         '',
         '  static ColorScheme resolve(ColorSchemePreference palette, Brightness brightness) =>',
         '      _schemes[palette]![brightness]!;',
+        '',
+        '  static Color linkColor(ColorSchemePreference palette, Brightness brightness) =>',
+        '      _linkColors[palette]?[brightness] ?? resolve(palette, brightness).primary;',
+        '',
+        '  static const _linkColors = <ColorSchemePreference, Map<Brightness, Color>>{',
+    ]
+    for palette, modes in data['palettes'].items():
+        overrides = {
+            mode: categories['accent']['link']
+            for mode, categories in modes.items()
+            if 'link' in categories['accent']
+        }
+        if overrides:
+            lines.append(f'    ColorSchemePreference.{palette}: {{')
+            for mode, value in overrides.items():
+                lines.append(f'      Brightness.{mode}: {dart_color(value)},')
+            lines.append('    },')
+    lines += [
+        '  };',
         '',
         '  static const _schemes = <ColorSchemePreference, Map<Brightness, ColorScheme>>{',
     ]

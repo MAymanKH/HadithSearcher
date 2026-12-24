@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../l10n/localization.dart';
 import '../../widgets/app_bar_back_button.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/theme/app_theme.dart';
 import '../../services/update_service.dart';
 import '../../services/telemetry/telemetry_service.dart';
 import '../../widgets/app_logo.dart';
@@ -94,6 +96,7 @@ class AboutView extends StatelessWidget {
   }
 
   Widget _buildApiInfoCard(BuildContext context) {
+    final linkColor = AppTheme.linkColor(context);
     return Container(
       margin: const EdgeInsets.all(10),
       padding: const EdgeInsets.all(20),
@@ -112,11 +115,7 @@ class AboutView extends StatelessWidget {
             TextSpan(text: context.l10n.sourceCredit),
             TextSpan(
               text: 'dorar.net',
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                decorationColor: Theme.of(context).colorScheme.primary,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              style: TextStyle(color: linkColor),
               recognizer: TapGestureRecognizer()
                 ..onTap = () =>
                     _launchUrl(context, Uri.parse('https://dorar.net/')),
@@ -124,11 +123,7 @@ class AboutView extends StatelessWidget {
             TextSpan(text: context.l10n.usingApi),
             TextSpan(
               text: 'Dorar Hadith API',
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                decorationColor: Theme.of(context).colorScheme.primary,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              style: TextStyle(color: linkColor),
               recognizer: TapGestureRecognizer()
                 ..onTap = () => _launchUrl(
                   context,
@@ -238,12 +233,7 @@ class AboutView extends StatelessWidget {
           onTap: () => _launchUrl(context, Uri.parse(privacyPolicyUrl)),
           child: Text(
             context.l10n.privacyPolicy,
-            style: TextStyle(
-              decoration: TextDecoration.underline,
-              decorationColor: Theme.of(context).colorScheme.primary,
-              color: Theme.of(context).colorScheme.primary,
-              fontSize: 16,
-            ),
+            style: TextStyle(color: AppTheme.linkColor(context), fontSize: 16),
           ),
         ),
       ],
