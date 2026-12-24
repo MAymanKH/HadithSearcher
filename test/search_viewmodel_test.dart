@@ -198,4 +198,80 @@ void main() {
       expect(prefs.getString('searchExcludedWords'), 'final');
     },
   );
+
+  test(
+    'search history saves, deduplicates, caps, persists, removes, and clears',
+    () async {
+      final vm = SearchViewModel();
+      addTearDown(vm.dispose);
+      await vm.init();
+      await vm.setSaveAdvancedSettings(false);
+
+      await http.runWithClient(
+        () async {
+          await vm.search('   ');
+          expect(vm.searchHistory, isEmpty);
+
+          await vm.search('الصلاة');
+          await vm.search('الزكاة');
+          await vm.search('  الصلاة  ');
+          expect(vm.searchHistory, ['الصلاة', 'الزكاة']);
+
+          for (var i = 0; i < 25; i++) {
+            await vm.search('query-$i');
+          }
+        },
+        () => MockClient((_) async => page('ok', count: 1)),
+      );
+
+      expect(vm.searchHistory.length, SearchViewModel.maxSearchHistory);
+      expect(vm.searchHistory.first, 'query-24');
+      expect(vm.searchHistory.last, 'query-5');
+
+      final restored = SearchViewModel();
+      addTearDown(restored.dispose);
+      await restored.init();
+      expect(restored.searchHistory, vm.searchHistory);
+
+      await restored.removeSearchHistoryItem('query-24');
+      expect(restored.searchHistory.first, 'query-23');
+      expect(
+        (await SharedPreferences.getInstance()).getStringList('searchHistory'),
+        restored.searchHistory,
+      );
+
+      await restored.clearSearchHistory();
+      expect(restored.searchHistory, isEmpty);
+      expect(
+        (await SharedPreferences.getInstance()).containsKey('searchHistory'),
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'matchingSearchHistory normalizes Arabic diacritics and letter variants',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'searchHistory': [
+          'إنما الأعمال بالنيات',
+          'الصَّلَاةُ نُورٌ',
+          'صلى الله عليه وسلم',
+          'Fasting',
+        ],
+      });
+      final vm = SearchViewModel();
+      addTearDown(vm.dispose);
+      await vm.init();
+
+      expect(vm.matchingSearchHistory(''), hasLength(4));
+      expect(vm.matchingSearchHistory('انما الاعمال'), [
+        'إنما الأعمال بالنيات',
+      ]);
+      expect(vm.matchingSearchHistory('الصلاه'), ['الصَّلَاةُ نُورٌ']);
+      expect(vm.matchingSearchHistory('صلي'), ['صلى الله عليه وسلم']);
+      expect(vm.matchingSearchHistory('fast'), ['Fasting']);
+      expect(vm.matchingSearchHistory('لا يوجد'), isEmpty);
+    },
+  );
 }

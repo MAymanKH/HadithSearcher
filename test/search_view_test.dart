@@ -861,4 +861,116 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'search history appears on focus, filters while typing, submits, removes, and clears',
+    (tester) async {
+      final queries = <String>[];
+      await http.runWithClient(
+        () async {
+          SharedPreferences.setMockInitialValues({
+            'searchHistory': [
+              'إنما الأعمال بالنيات',
+              'الصَّلَاةُ نُورٌ',
+              'بر الوالدين',
+            ],
+          });
+          await mount(tester, width: 400);
+
+          final panel = find.byKey(const ValueKey('search-history-panel'));
+          final field = find.byType(TextField);
+
+          // Hidden until the user focuses the search bar.
+          expect(panel, findsNothing);
+
+          await tester.tap(field);
+          await tester.pumpAndSettle();
+          expect(panel, findsOneWidget);
+          expect(find.text('عمليات البحث الأخيرة'), findsOneWidget);
+          expect(find.text('إنما الأعمال بالنيات'), findsOneWidget);
+          expect(find.text('الصَّلَاةُ نُورٌ'), findsOneWidget);
+          expect(find.text('بر الوالدين'), findsOneWidget);
+
+          // Typing filters history with Arabic normalization.
+          await tester.enterText(field, 'الصلاه');
+          await tester.pumpAndSettle();
+          expect(find.text('الصَّلَاةُ نُورٌ'), findsOneWidget);
+          expect(find.text('إنما الأعمال بالنيات'), findsNothing);
+          expect(find.text('بر الوالدين'), findsNothing);
+
+          // Clear button clears text and shows full history again while keeping focus.
+          await tester.tap(find.byTooltip('مسح البحث'));
+          await tester.pumpAndSettle();
+          expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+          expect(find.text('بر الوالدين'), findsOneWidget);
+
+          // Removing a single item keeps the history panel open and focused.
+          await tester.tap(find.byTooltip('إزالة من السجل').last);
+          await tester.pumpAndSettle();
+          expect(panel, findsOneWidget);
+          expect(find.text('بر الوالدين'), findsNothing);
+          expect(find.text('الصَّلَاةُ نُورٌ'), findsOneWidget);
+
+          // Tapping an entry fills the field, hides the panel, and runs the search.
+          await tester.tap(find.text('الصَّلَاةُ نُورٌ'));
+          await tester.pumpAndSettle();
+          expect(panel, findsNothing);
+          expect(queries, ['الصَّلَاةُ نُورٌ']);
+          expect(
+            tester.widget<TextField>(field).controller!.text,
+            'الصَّلَاةُ نُورٌ',
+          );
+
+          // Re-focusing with the submitted query still shows all history entries.
+          await tester.tap(field);
+          await tester.pumpAndSettle();
+          expect(panel, findsOneWidget);
+          expect(find.text('إنما الأعمال بالنيات'), findsOneWidget);
+
+          // Tapping outside dismisses focus and hides the panel.
+          await tester.tapAt(
+            Offset(2, tester.getCenter(field).dy),
+            kind: ui.PointerDeviceKind.touch,
+          );
+          await tester.pumpAndSettle();
+          expect(panel, findsNothing);
+
+          // Re-focus and clear all history.
+          await tester.tap(field);
+          await tester.pumpAndSettle();
+          expect(panel, findsOneWidget);
+          await tester.tap(find.widgetWithText(TextButton, 'مسح'));
+          await tester.pumpAndSettle();
+          expect(panel, findsNothing);
+
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        },
+        () => MockClient((request) async {
+          if (request.url.path.startsWith('/v1/data/')) {
+            return http.Response('[]', 200);
+          }
+          queries.add(request.url.queryParameters['value'] ?? '');
+          return http.Response(
+            jsonEncode({
+              'metadata': {'hasNextPage': false},
+              'data': [
+                {
+                  'hadithId': 'h1',
+                  'hadith': 'نص الحديث',
+                  'rawi': 'راو',
+                  'mohdith': 'محدث',
+                  'book': 'كتاب',
+                  'numberOrPage': '1',
+                  'grade': 'صحيح',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+    },
+  );
 }

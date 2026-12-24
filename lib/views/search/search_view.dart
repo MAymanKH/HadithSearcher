@@ -32,14 +32,17 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
   static const _filterGap = 10.0;
   final _textController = TextEditingController();
   final _searchFocusNode = _SearchFocusNode();
+  final _searchTapRegionGroupId = Object();
   final _excludedWordsController = TextEditingController();
   bool _readyForSharedText = false;
+  String? _textAtFocus;
 
   @override
   void initState() {
     super.initState();
     initScrollController();
     scrollController.addListener(_loadNearEnd);
+    _searchFocusNode.addListener(_onSearchFocusChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -94,8 +97,17 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
     }
   }
 
+  void _onSearchFocusChanged() {
+    if (_searchFocusNode.hasFocus) {
+      _textAtFocus = _textController.text;
+    } else {
+      _textAtFocus = null;
+    }
+  }
+
   @override
   void dispose() {
+    _searchFocusNode.removeListener(_onSearchFocusChanged);
     _searchFocusNode.dispose();
     _textController.dispose();
     _excludedWordsController.dispose();
@@ -195,26 +207,40 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
           children: [
             _buildSearchBar(screenWidth),
             const SizedBox(height: _filterGap),
-            AnimatedSize(
-              key: const ValueKey('active-filters-transition'),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 300),
-              curve: Curves.easeInOutCubic,
-              alignment: Alignment.topCenter,
-              child: vm.activeFilters.isNotEmpty && vm.showActiveFilters
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: _filterGap),
-                      child: _buildActiveFilters(vm),
-                    )
-                  : const SizedBox(width: double.infinity, height: 0),
+            Expanded(
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      AnimatedSize(
+                        key: const ValueKey('active-filters-transition'),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
+                        curve: Curves.easeInOutCubic,
+                        alignment: Alignment.topCenter,
+                        child:
+                            vm.activeFilters.isNotEmpty && vm.showActiveFilters
+                            ? Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: _filterGap,
+                                ),
+                                child: _buildActiveFilters(vm),
+                              )
+                            : const SizedBox(width: double.infinity, height: 0),
+                      ),
+                      if (vm.isAdvancedSearchOpen)
+                        _buildAdvancedSearch(vm)
+                      else if (vm.isLoading)
+                        const Expanded(child: AppLoadingIndicator())
+                      else
+                        _buildResults(vm),
+                    ],
+                  ),
+                  _buildSearchHistoryOverlay(vm),
+                ],
+              ),
             ),
-            if (vm.isAdvancedSearchOpen)
-              _buildAdvancedSearch(vm)
-            else if (vm.isLoading)
-              const Expanded(child: AppLoadingIndicator())
-            else
-              _buildResults(vm),
           ],
         ),
       ),
@@ -228,20 +254,45 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              autofocus: false,
-              focusNode: _searchFocusNode,
-              onTap: _searchFocusNode.requestFocusFromTap,
-              onTapAlwaysCalled: true,
-              textInputAction: TextInputAction.search,
-              controller: _textController,
-              decoration: AppTheme.searchInputDecoration(context).copyWith(
-                hintText: context.l10n.searchHint,
-                constraints: BoxConstraints(minHeight: 60),
+            child: ListenableBuilder(
+              listenable: _textController,
+              builder: (context, _) => TextField(
+                autofocus: false,
+                focusNode: _searchFocusNode,
+                groupId: _searchTapRegionGroupId,
+                onTap: _searchFocusNode.requestFocusFromTap,
+                onTapAlwaysCalled: true,
+                textInputAction: TextInputAction.search,
+                controller: _textController,
+                decoration: AppTheme.searchInputDecoration(context).copyWith(
+                  hintText: context.l10n.searchHint,
+                  constraints: const BoxConstraints(minHeight: 60),
+                  suffixIcon: _textController.text.isEmpty
+                      ? null
+                      : TapRegion(
+                          groupId: _searchTapRegionGroupId,
+                          child: IconButton(
+                            tooltip: context.l10n.clearSearch,
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                            onPressed: () {
+                              _textController.clear();
+                              _textAtFocus = null;
+                              context.read<SearchViewModel>().setSearchQuery(
+                                '',
+                              );
+                            },
+                          ),
+                        ),
+                ),
+                style: const TextStyle(fontSize: 16),
+                onChanged: (value) {
+                  if (_textAtFocus != null && value != _textAtFocus) {
+                    _textAtFocus = null;
+                  }
+                  context.read<SearchViewModel>().setSearchQuery(value);
+                },
+                onSubmitted: (_) => _onSearch(),
               ),
-              style: const TextStyle(fontSize: 16),
-              onChanged: context.read<SearchViewModel>().setSearchQuery,
-              onSubmitted: (_) => _onSearch(),
             ),
           ),
           const SizedBox(width: 10),
@@ -258,6 +309,159 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSearchHistoryOverlay(SearchViewModel vm) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_searchFocusNode, _textController]),
+      builder: (context, _) {
+        if (!_searchFocusNode.hasFocus || vm.isAdvancedSearchOpen) {
+          return const SizedBox.shrink();
+        }
+        final filterQuery =
+            _textAtFocus != null && _textController.text == _textAtFocus
+            ? ''
+            : _textController.text;
+        final history = vm.matchingSearchHistory(filterQuery);
+        if (history.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final colors = Theme.of(context).colorScheme;
+        final animate = !MediaQuery.disableAnimationsOf(context);
+
+        final panel = TapRegion(
+          groupId: _searchTapRegionGroupId,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: Material(
+                key: const ValueKey('search-history-panel'),
+                color: colors.surfaceContainerHigh,
+                elevation: 3,
+                shadowColor: colors.shadow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        6,
+                        8,
+                        2,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.l10n.recentSearches,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: vm.clearSearchHistory,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              context.l10n.clearHistory,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    Flexible(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        shrinkWrap: true,
+                        itemCount: history.length,
+                        itemBuilder: (context, index) {
+                          final query = history[index];
+                          return InkWell(
+                            onTap: () {
+                              _textController.value = TextEditingValue(
+                                text: query,
+                                selection: TextSelection.collapsed(
+                                  offset: query.length,
+                                ),
+                              );
+                              _onSearch();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                16,
+                                2,
+                                4,
+                                2,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.history_rounded,
+                                    size: 20,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      query,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: context.l10n.removeFromHistory,
+                                    icon: Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                    onPressed: () =>
+                                        vm.removeSearchHistoryItem(query),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        return Positioned.fill(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: animate ? panel.animate().fadeIn(duration: 150.ms) : panel,
+          ),
+        );
+      },
     );
   }
 

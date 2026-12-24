@@ -248,6 +248,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchAction => 'بحث';
 
   @override
+  String get recentSearches => 'عمليات البحث الأخيرة';
+
+  @override
+  String get clearHistory => 'مسح';
+
+  @override
+  String get removeFromHistory => 'إزالة من السجل';
+
+  @override
+  String get clearSearch => 'مسح البحث';
+
+  @override
   String get advancedSearch => 'البحث المتقدم';
 
   @override

@@ -16,6 +16,10 @@ import '../services/favourite_details_service.dart';
 
 /// ViewModel for hadith search functionality.
 class SearchViewModel extends ChangeNotifier {
+  static const int maxSearchHistory = 20;
+  static const String _searchHistoryKey = 'searchHistory';
+  static final _arabicDiacritics = RegExp(r'[\u064B-\u065F\u0670\u0640]');
+  static final _arabicAlef = RegExp(r'[أإآ]');
   static final _nonArabicLetter = RegExp(
     r'(?!\p{Script_Extensions=Arabic})\p{L}',
     unicode: true,
@@ -41,6 +45,9 @@ class SearchViewModel extends ChangeNotifier {
   Future<void>? _advancedPrefsInitialization;
   Future<void>? _savingAdvancedPrefs;
   bool _advancedPrefsDirty = false;
+  Future<void>? _savingSearchHistory;
+  bool _searchHistoryDirty = false;
+  List<String> _searchHistory = [];
   SharedPreferences? _preferences;
   bool _disposed = false;
   final _catalogs = FilterCatalogService();
@@ -236,6 +243,68 @@ class SearchViewModel extends ChangeNotifier {
   bool get saveAdvancedSettings => _saveAdvancedSettings;
   String get searchQuery => _searchQuery;
   int get resultRevision => _searchGeneration;
+  List<String> get searchHistory => List.unmodifiable(_searchHistory);
+
+  static String _normalizeHistoryQuery(String value) => value
+      .trim()
+      .replaceAll(_arabicDiacritics, '')
+      .replaceAll(_arabicAlef, 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ة', 'ه')
+      .toLowerCase();
+
+  List<String> matchingSearchHistory(String query) {
+    final normalized = _normalizeHistoryQuery(query);
+    if (normalized.isEmpty) return searchHistory;
+    return List.unmodifiable(
+      _searchHistory.where(
+        (item) => _normalizeHistoryQuery(item).contains(normalized),
+      ),
+    );
+  }
+
+  Future<void> removeSearchHistoryItem(String query) async {
+    if (!_searchHistory.remove(query)) return;
+    notifyListeners();
+    await _saveSearchHistory();
+  }
+
+  Future<void> clearSearchHistory() async {
+    if (_searchHistory.isEmpty) return;
+    _searchHistory = [];
+    notifyListeners();
+    await _saveSearchHistory();
+  }
+
+  void _recordSearchHistory(String keyword) {
+    _searchHistory = [
+      keyword,
+      ..._searchHistory.where((item) => item != keyword),
+    ].take(maxSearchHistory).toList();
+    unawaited(_saveSearchHistory());
+  }
+
+  Future<void> _saveSearchHistory() {
+    _searchHistoryDirty = true;
+    return _savingSearchHistory ??= _drainSearchHistorySaves().whenComplete(
+      () => _savingSearchHistory = null,
+    );
+  }
+
+  Future<void> _drainSearchHistorySaves() async {
+    final prefs = _preferences ??= await SharedPreferences.getInstance();
+    while (_searchHistoryDirty) {
+      _searchHistoryDirty = false;
+      final snapshot = List<String>.of(_searchHistory);
+      if (snapshot.isEmpty) {
+        if (prefs.containsKey(_searchHistoryKey)) {
+          await prefs.remove(_searchHistoryKey);
+        }
+      } else {
+        await prefs.setStringList(_searchHistoryKey, snapshot);
+      }
+    }
+  }
 
   /// Initialize by loading saved preferences.
   Future<void> init() async {
@@ -253,7 +322,23 @@ class SearchViewModel extends ChangeNotifier {
     await prefs.remove('recentSearches');
     await _migrateSearchMethodDefault(prefs);
     _preferences = prefs;
-    if (!_disposed) _restoreAdvancedPrefs(prefs);
+    if (!_disposed) {
+      _restoreSearchHistory(prefs);
+      _restoreAdvancedPrefs(prefs);
+    }
+  }
+
+  void _restoreSearchHistory(SharedPreferences prefs) {
+    final saved = prefs.getStringList(_searchHistoryKey) ?? const [];
+    final seen = <String>{};
+    final restored = <String>[];
+    for (final raw in saved) {
+      final item = raw.trim();
+      if (item.isEmpty || !seen.add(item)) continue;
+      restored.add(item);
+      if (restored.length == maxSearchHistory) break;
+    }
+    _searchHistory = restored;
   }
 
   Future<void> _migrateSearchMethodDefault(SharedPreferences prefs) async {
@@ -457,6 +542,7 @@ class SearchViewModel extends ChangeNotifier {
 
     keyword = keyword.trim();
     _searchQuery = keyword;
+    _recordSearchHistory(keyword);
     final generation = ++_searchGeneration;
     _isLoading = true;
     _isLoadingMore = false;

@@ -252,6 +252,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchAction => 'Search';
 
   @override
+  String get recentSearches => 'Recent searches';
+
+  @override
+  String get clearHistory => 'Clear';
+
+  @override
+  String get removeFromHistory => 'Remove from history';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
   String get advancedSearch => 'Advanced search';
 
   @override
