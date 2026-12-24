@@ -1,6 +1,8 @@
 package com.moaymandev.hadithsearcher
 
 import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -27,7 +29,12 @@ class MainActivity : FlutterActivity() {
     private var pendingNotificationAction: Map<String, Any?>? = null
     private var notificationListenerReady = false
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingSaveFileResult: MethodChannel.Result? = null
+    private var pendingSaveFileContent: String? = null
+    private var pendingPickFileResult: MethodChannel.Result? = null
     private val notificationExecutor = Executors.newSingleThreadExecutor()
+    private val fileTransferExecutor = Executors.newSingleThreadExecutor()
+    private var dataTransferChannel: MethodChannel? = null
     private var replayPlatform: ReplayPlatform? = null
 
     private fun receiveNotificationIntent(intent: Intent?) {
@@ -90,6 +97,79 @@ class MainActivity : FlutterActivity() {
         WindowCompat.enableEdgeToEdge(window)
         receiveSharedText(intent)
         receiveNotificationIntent(intent)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        when (requestCode) {
+            EXPORT_FILE_REQUEST_CODE -> {
+                val result = pendingSaveFileResult
+                val content = pendingSaveFileContent
+                pendingSaveFileResult = null
+                pendingSaveFileContent = null
+                if (result == null) return
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null || content == null) {
+                    result.success(false)
+                    return
+                }
+                fileTransferExecutor.execute {
+                    try {
+                        val stream = contentResolver.openOutputStream(uri, "wt")
+                            ?: contentResolver.openOutputStream(uri)
+                            ?: throw IllegalStateException("Could not open output stream")
+                        stream.use { out ->
+                            out.write(content.toByteArray(Charsets.UTF_8))
+                            out.flush()
+                        }
+                        runOnUiThread { result.success(true) }
+                    } catch (error: Throwable) {
+                        runOnUiThread {
+                            result.error("export_write_failed", error.javaClass.simpleName, null)
+                        }
+                    }
+                }
+                return
+            }
+            IMPORT_FILE_REQUEST_CODE -> {
+                val result = pendingPickFileResult
+                pendingPickFileResult = null
+                if (result == null) return
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    result.success(null)
+                    return
+                }
+                fileTransferExecutor.execute {
+                    try {
+                        val stream = contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("Could not open input stream")
+                        val bytes = stream.use { input ->
+                            val buffer = java.io.ByteArrayOutputStream()
+                            val chunk = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val read = input.read(chunk)
+                                if (read == -1) break
+                                total += read
+                                if (total > MAX_IMPORT_BYTES) {
+                                    throw IllegalArgumentException("Backup file too large")
+                                }
+                                buffer.write(chunk, 0, read)
+                            }
+                            buffer.toByteArray()
+                        }
+                        val text = bytes.toString(Charsets.UTF_8)
+                        runOnUiThread { result.success(text) }
+                    } catch (error: Throwable) {
+                        runOnUiThread {
+                            result.error("import_read_failed", error.javaClass.simpleName, null)
+                        }
+                    }
+                }
+                return
+            }
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(
@@ -235,6 +315,47 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        dataTransferChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/data_transfer")
+        dataTransferChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "saveFile" -> {
+                    val fileName = call.argument<String>("fileName") ?: "hadith_searcher_backup.json"
+                    val content = call.argument<String>("content") ?: ""
+                    pendingSaveFileResult?.success(false)
+                    pendingSaveFileResult = result
+                    pendingSaveFileContent = content
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_TITLE, fileName)
+                    }
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, EXPORT_FILE_REQUEST_CODE)
+                    } catch (error: ActivityNotFoundException) {
+                        pendingSaveFileResult = null
+                        pendingSaveFileContent = null
+                        result.error("no_file_picker", error.javaClass.simpleName, null)
+                    }
+                }
+                "pickFile" -> {
+                    pendingPickFileResult?.success(null)
+                    pendingPickFileResult = result
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, IMPORT_FILE_REQUEST_CODE)
+                    } catch (error: ActivityNotFoundException) {
+                        pendingPickFileResult = null
+                        result.error("no_file_picker", error.javaClass.simpleName, null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/telemetry")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -311,15 +432,21 @@ class MainActivity : FlutterActivity() {
         notificationListenerReady = false
         notificationsChannel?.setMethodCallHandler(null)
         notificationsChannel = null
+        dataTransferChannel?.setMethodCallHandler(null)
+        dataTransferChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
         notificationExecutor.shutdown()
+        fileTransferExecutor.shutdown()
         super.onDestroy()
     }
 
     companion object {
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
+        private const val EXPORT_FILE_REQUEST_CODE = 1002
+        private const val IMPORT_FILE_REQUEST_CODE = 1003
+        private const val MAX_IMPORT_BYTES = 50 * 1024 * 1024
     }
 }

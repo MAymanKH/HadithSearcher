@@ -203,5 +203,18 @@
   "emptyNotificationHistory": "لا توجد إشعارات بعد",
   "notificationHistoryLoadFailed": "تعذر تحميل الإشعارات. اسحب للأسفل للمحاولة مرة أخرى.",
   "today": "اليوم",
-  "yesterday": "أمس"
+  "yesterday": "أمس",
+  "exportData": "تصدير البيانات",
+  "importData": "استيراد البيانات",
+  "exportAction": "تصدير",
+  "importAction": "استيراد",
+  "allData": "الكل",
+  "savedHadiths": "الأحاديث المحفوظة",
+  "savedFilters": "عوامل التصفية المحفوظة",
+  "searchHistory": "سجل البحث",
+  "dataExported": "تم تصدير البيانات.",
+  "dataExportFailed": "تعذر تصدير البيانات. حاول مرة أخرى.",
+  "dataImported": "تم استيراد البيانات.",
+  "dataImportFailed": "تعذر استيراد البيانات. حاول مرة أخرى.",
+  "invalidBackupFile": "هذا الملف ليس نسخة احتياطية صالحة."
 }

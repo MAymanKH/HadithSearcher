@@ -146,6 +146,11 @@ void main() {
       tester.getTopLeft(privacy).dy,
       greaterThan(tester.getBottomLeft(updateSwitch).dy),
     );
+    await tester.scrollUntilVisible(
+      familyReset,
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(familyReset);
     await tester.tap(familyReset);
     await tester.pumpAndSettle();

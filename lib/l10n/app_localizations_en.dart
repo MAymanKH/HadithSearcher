@@ -647,4 +647,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yesterday => 'Yesterday';
+
+  @override
+  String get exportData => 'Export data';
+
+  @override
+  String get importData => 'Import data';
+
+  @override
+  String get exportAction => 'Export';
+
+  @override
+  String get importAction => 'Import';
+
+  @override
+  String get allData => 'All';
+
+  @override
+  String get savedHadiths => 'Saved hadiths';
+
+  @override
+  String get savedFilters => 'Saved filters';
+
+  @override
+  String get searchHistory => 'Search history';
+
+  @override
+  String get dataExported => 'Data exported.';
+
+  @override
+  String get dataExportFailed => 'Could not export data. Try again.';
+
+  @override
+  String get dataImported => 'Data imported.';
+
+  @override
+  String get dataImportFailed => 'Could not import data. Try again.';
+
+  @override
+  String get invalidBackupFile => 'This file is not a valid backup.';
 }

@@ -190,6 +190,15 @@ class SettingsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Apply imported settings and persist them.
+  Future<bool> applySettings(AppSettings settings) async {
+    final saved = await _settingsService.saveSettings(settings);
+    if (!saved) return false;
+    _settings = settings;
+    notifyListeners();
+    return true;
+  }
+
   /// Reset all settings to defaults.
   Future<void> resetToDefaults() async {
     await _settingsService.resetSettings();

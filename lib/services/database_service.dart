@@ -275,6 +275,88 @@ class DatabaseService extends ChangeNotifier {
       return {};
     }
   }
+
+  /// Get all favourites ordered oldest-first so re-importing preserves order.
+  Future<List<FavouriteHadith>> getFavouritesForExport() async {
+    final db = await database;
+    final results = await db.query('favourites', orderBy: 'id ASC');
+    return results.map((row) => FavouriteHadith.fromDatabase(row)).toList();
+  }
+
+  /// Get all cached offline scholar/book source details.
+  Future<List<Map<String, Object?>>> getAllSourceDetails() async {
+    final db = await database;
+    final rows = await db.query('source_details');
+    return rows
+        .map(
+          (row) => <String, Object?>{
+            'kind': row['kind'] as String,
+            'sourceId': row['source_id'] as String,
+            'details': jsonDecode(row['details'] as String),
+          },
+        )
+        .toList();
+  }
+
+  /// Import favourites and optional cached source details atomically.
+  /// Existing favourites with the same hadithId are updated; others are kept.
+  Future<void> importFavourites(
+    List<FavouriteHadith> favourites, {
+    List<Map<String, Object?>> sourceDetails = const [],
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final favourite in favourites) {
+        final values = <String, Object?>{
+          'hadithid': favourite.hadithId,
+          'hadithtext': favourite.hadithText,
+          'hadithinfo': favourite.hadithInfo,
+          'sharhid': favourite.sharhId,
+          'explanation': favourite.explanation,
+          'details': favourite.details == null
+              ? null
+              : jsonEncode(favourite.details!.toJson()),
+          'origins': favourite.origins == null
+              ? null
+              : jsonEncode(favourite.origins!.toJson()),
+          'hasalternate': favourite.hasAlternate ? 1 : 0,
+        };
+        final existing = await txn.query(
+          'favourites',
+          columns: ['id'],
+          where: 'hadithid = ?',
+          whereArgs: [favourite.hadithId],
+          limit: 1,
+        );
+        if (existing.isEmpty) {
+          await txn.insert('favourites', values);
+        } else {
+          await txn.update(
+            'favourites',
+            values,
+            where: 'hadithid = ?',
+            whereArgs: [favourite.hadithId],
+          );
+        }
+      }
+      for (final entry in sourceDetails) {
+        final kind = entry['kind'];
+        final sourceId = entry['sourceId'];
+        final details = entry['details'];
+        if (kind is! String ||
+            sourceId is! String ||
+            details is! Map<String, dynamic>) {
+          continue;
+        }
+        await txn.insert('source_details', {
+          'kind': kind,
+          'source_id': sourceId,
+          'details': jsonEncode(details),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+    notifyListeners();
+  }
 }
 
 /// Favourite hadith with stored text and info.

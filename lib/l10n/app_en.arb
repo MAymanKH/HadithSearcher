@@ -309,5 +309,18 @@
   "emptyNotificationHistory": "No notifications yet",
   "notificationHistoryLoadFailed": "Could not load notifications. Pull down to try again.",
   "today": "Today",
-  "yesterday": "Yesterday"
+  "yesterday": "Yesterday",
+  "exportData": "Export data",
+  "importData": "Import data",
+  "exportAction": "Export",
+  "importAction": "Import",
+  "allData": "All",
+  "savedHadiths": "Saved hadiths",
+  "savedFilters": "Saved filters",
+  "searchHistory": "Search history",
+  "dataExported": "Data exported.",
+  "dataExportFailed": "Could not export data. Try again.",
+  "dataImported": "Data imported.",
+  "dataImportFailed": "Could not import data. Try again.",
+  "invalidBackupFile": "This file is not a valid backup."
 }

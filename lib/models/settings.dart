@@ -39,6 +39,73 @@ class AppSettings {
     );
   }
 
+  /// Creates settings from a backup JSON map.
+  factory AppSettings.fromJson(
+    Map<String, dynamic> json, {
+    List<String> validFontFamilies = const [],
+    List<int> validFontSizes = const [],
+    List<int> validPaddingValues = const [],
+  }) {
+    final rawFontFamily = json['fontFamily'];
+    final fontFamily =
+        rawFontFamily is String &&
+            (validFontFamilies.isEmpty ||
+                validFontFamilies.contains(rawFontFamily))
+        ? rawFontFamily
+        : defaults.fontFamily;
+    final rawFontSize = json['fontSize'];
+    final fontSize =
+        rawFontSize is int &&
+            (validFontSizes.isEmpty || validFontSizes.contains(rawFontSize))
+        ? rawFontSize
+        : defaults.fontSize;
+    final rawPadding = json['padding'];
+    final padding =
+        rawPadding is int &&
+            (validPaddingValues.isEmpty ||
+                validPaddingValues.contains(rawPadding))
+        ? rawPadding
+        : defaults.padding;
+
+    return AppSettings(
+      theme: ThemePreference.fromString(
+        json['theme'] is String ? json['theme'] as String : 'system',
+      ),
+      colorScheme: ColorSchemePreference.fromString(
+        json['colorScheme'] is String ? json['colorScheme'] as String : null,
+      ),
+      language: json['language'] == 'en' ? 'en' : 'ar',
+      fontFamily: fontFamily,
+      fontWeight: FontWeightPreference.fromString(
+        json['fontWeight'] is String ? json['fontWeight'] as String : 'bold',
+      ),
+      fontSize: fontSize,
+      padding: padding,
+      automaticUpdateChecks: json['automaticUpdateChecks'] is bool
+          ? json['automaticUpdateChecks'] as bool
+          : defaults.automaticUpdateChecks,
+      notificationsEnabled: json['notificationsEnabled'] is bool
+          ? json['notificationsEnabled'] as bool
+          : defaults.notificationsEnabled,
+      showSearchHistory: json['showSearchHistory'] is bool
+          ? json['showSearchHistory'] as bool
+          : defaults.showSearchHistory,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'theme': theme.toDbString(),
+    'colorScheme': colorScheme.name,
+    'language': language,
+    'fontFamily': fontFamily,
+    'fontWeight': fontWeight.toDbString(),
+    'fontSize': fontSize,
+    'padding': padding,
+    'automaticUpdateChecks': automaticUpdateChecks,
+    'notificationsEnabled': notificationsEnabled,
+    'showSearchHistory': showSearchHistory,
+  };
+
   /// Default settings.
   static const AppSettings defaults = AppSettings();
 

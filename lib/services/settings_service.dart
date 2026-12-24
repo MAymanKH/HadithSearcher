@@ -199,21 +199,35 @@ class SettingsService {
     }
   }
 
+  /// Save all settings at once.
+  Future<bool> saveSettings(AppSettings settings) async {
+    try {
+      final p = await prefs;
+      await p.setString(_themeKey, settings.theme.toDbString());
+      await p.setString(_colorSchemeKey, settings.colorScheme.name);
+      await p.setString(_languageKey, settings.language == 'en' ? 'en' : 'ar');
+      await p.setString(_fontFamilyKey, settings.fontFamily);
+      await p.setString(_fontWeightKey, settings.fontWeight.toDbString());
+      await p.setInt(_fontSizeKey, settings.fontSize);
+      await p.setInt(_paddingKey, settings.padding);
+      await p.setBool(
+        _automaticUpdateChecksKey,
+        settings.automaticUpdateChecks,
+      );
+      await p.setBool(_notificationsEnabledKey, settings.notificationsEnabled);
+      await p.setBool(_showSearchHistoryKey, settings.showSearchHistory);
+      return true;
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'settings.saveSettings');
+      return false;
+    }
+  }
+
   /// Reset all settings to defaults.
   Future<bool> resetSettings() async {
     try {
-      final p = await prefs;
-      await p.setString(_themeKey, 'system');
-      await p.setString(_colorSchemeKey, ColorSchemePreference.classic.name);
-      await p.setString(_languageKey, 'ar');
-      await p.setString(_fontFamilyKey, 'Roboto');
-      await p.setString(_fontWeightKey, 'bold');
-      await p.setInt(_fontSizeKey, 20);
-      await p.setInt(_paddingKey, 10);
-      await p.setBool(_automaticUpdateChecksKey, true);
-      await p.setBool(_notificationsEnabledKey, true);
-      await p.setBool(_showSearchHistoryKey, true);
-      return true;
+      final saved = await saveSettings(AppSettings.defaults);
+      return saved;
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.resetSettings');
       return false;

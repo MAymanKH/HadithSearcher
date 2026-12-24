@@ -849,6 +849,144 @@ class SearchViewModel extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Export current search history (ensuring preferences are loaded first).
+  Future<List<String>> exportSearchHistory() async {
+    if (_preferences == null) {
+      await (_advancedPrefsInitialization ??= _loadAdvancedPrefs());
+    }
+    return List<String>.of(_searchHistory);
+  }
+
+  /// Import search history items, merging imported entries ahead of existing
+  /// entries while deduplicating and respecting [maxSearchHistory].
+  Future<void> importSearchHistory(List<String> items) async {
+    if (_preferences == null) {
+      await (_advancedPrefsInitialization ??= _loadAdvancedPrefs());
+    }
+    final seen = <String>{};
+    final merged = <String>[];
+    for (final raw in [...items, ..._searchHistory]) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty || !seen.add(trimmed)) continue;
+      merged.add(trimmed);
+      if (merged.length == maxSearchHistory) break;
+    }
+    _searchHistory = merged;
+    if (!_disposed) notifyListeners();
+    await _saveSearchHistory();
+  }
+
+  /// Export saved search filter preferences as a JSON-compatible map.
+  Future<Map<String, Object?>> exportSavedFilters() async {
+    if (_preferences == null) {
+      await (_advancedPrefsInitialization ??= _loadAdvancedPrefs());
+    }
+    return {
+      'showActiveFilters': _showActiveFilters,
+      'saveAdvancedSettings': _saveAdvancedSettings,
+      'searchWay': _searchWay.toJson(),
+      'searchRange': _searchRange.toJson(),
+      'specialist': _specialist,
+      'filters': {
+        for (final filter in SearchFilter.values)
+          filter.name: selectedOptions(
+            filter,
+          ).map((option) => option.toJson()).toList(),
+      },
+      'exclusions': {
+        for (final filter in SearchFilter.values)
+          if (excludedOptions(filter).isNotEmpty)
+            filter.name: excludedOptions(
+              filter,
+            ).map((option) => option.toJson()).toList(),
+      },
+      'excludedWords': _excludedWords,
+    };
+  }
+
+  /// Import saved search filter preferences and apply them immediately.
+  Future<void> importSavedFilters(Map<String, dynamic> data) async {
+    if (_preferences == null) {
+      await (_advancedPrefsInitialization ??= _loadAdvancedPrefs());
+    }
+    _resetFilters();
+    final showActive = data['showActiveFilters'];
+    if (showActive is bool) {
+      _showActiveFilters = showActive;
+    }
+    final saveAdvanced = data['saveAdvancedSettings'];
+    _saveAdvancedSettings = saveAdvanced is bool ? saveAdvanced : true;
+
+    final rawWay = data['searchWay'];
+    if (rawWay is Map<String, dynamic> &&
+        rawWay['key'] != null &&
+        rawWay['value'] is String) {
+      _searchWay = SearchWay(
+        rawWay['key'].toString(),
+        rawWay['value'] as String,
+      );
+    }
+
+    final rawRange = data['searchRange'];
+    if (rawRange is Map<String, dynamic> &&
+        rawRange['key'] != null &&
+        rawRange['value'] is String) {
+      _searchRange = SearchRange(
+        rawRange['key'].toString(),
+        rawRange['value'] as String,
+      );
+    }
+
+    if (data['specialist'] is bool) {
+      _specialist = data['specialist'] as bool;
+    }
+
+    final rawFilters = data['filters'];
+    if (rawFilters is Map) {
+      for (final filter in SearchFilter.values) {
+        final rawList = rawFilters[filter.name];
+        if (rawList is! List) continue;
+        final options = <SearchOption>[];
+        for (final item in rawList) {
+          if (item is Map<String, dynamic> &&
+              item['key'] != null &&
+              item['value'] is String) {
+            options.add(SearchOption.fromJson(item));
+          }
+        }
+        setSelectedOptions(filter, options);
+      }
+    }
+
+    final rawExclusions = data['exclusions'];
+    if (rawExclusions is Map) {
+      for (final filter in SearchFilter.values) {
+        final rawList = rawExclusions[filter.name];
+        if (rawList is! List) continue;
+        final options = <SearchOption>[];
+        for (final item in rawList) {
+          if (item is Map<String, dynamic> &&
+              item['key'] != null &&
+              item['value'] is String) {
+            options.add(SearchOption.fromJson(item));
+          }
+        }
+        if (options.isNotEmpty) {
+          setSelectedOptions(filter, [filter.all], excluded: options);
+        }
+      }
+    }
+
+    if (data['excludedWords'] is String) {
+      _excludedWords = data['excludedWords'] as String;
+    }
+
+    final prefs = _preferences ??= await SharedPreferences.getInstance();
+    await prefs.setBool('showActiveFilters', _showActiveFilters);
+    await saveAdvancedPrefs();
+    if (!_disposed) notifyListeners();
+  }
+
   /// Clear error message.
   void clearError() {
     _errorMessage = null;

@@ -6,15 +6,25 @@ import '../../widgets/app_bar_back_button.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_snack_bar.dart';
 import '../../widgets/appearance_preferences.dart';
+import '../../widgets/data_transfer_sheet.dart';
 import '../../models/settings.dart';
+import '../../viewmodels/search_viewmodel.dart';
 import '../../viewmodels/settings_viewmodel.dart';
+import '../../services/data_transfer_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/telemetry/telemetry_service.dart';
 import '../notifications/notification_history_view.dart';
 import '../privacy/telemetry_consent_view.dart';
 
-class SettingsView extends StatelessWidget {
+class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
+
+  @override
+  State<SettingsView> createState() => _SettingsViewState();
+}
+
+class _SettingsViewState extends State<SettingsView> {
+  bool _transferring = false;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +111,26 @@ class SettingsView extends StatelessWidget {
               onChanged: vm.setAutomaticUpdateChecks,
             ),
           ),
+          const SizedBox(height: 12),
+          _settingsTile(
+            context,
+            ListTile(
+              key: const Key('settings-export-data'),
+              title: Text(l10n.exportData),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _transferring ? null : () => _exportData(context),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _settingsTile(
+            context,
+            ListTile(
+              key: const Key('settings-import-data'),
+              title: Text(l10n.importData),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _transferring ? null : () => _importData(context),
+            ),
+          ),
           if (showPrivacy) ...[
             const SizedBox(height: 12),
             _settingsTile(
@@ -120,6 +150,117 @@ class SettingsView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _exportData(BuildContext context) async {
+    if (_transferring) return;
+    final l10n = context.l10n;
+    final selected = await showDataTransferSheet(
+      context,
+      title: l10n.exportData,
+      actionLabel: l10n.exportAction,
+      availableCategories: DataCategory.all,
+    );
+    if (selected == null || selected.isEmpty || !context.mounted) return;
+
+    final transfer =
+        context.read<DataTransferService?>() ?? DataTransferService();
+    final settingsVm = context.read<SettingsViewModel>();
+    final searchVm = context.read<SearchViewModel>();
+
+    setState(() => _transferring = true);
+    try {
+      final saved = await transfer.exportToFile(
+        categories: selected,
+        settingsViewModel: settingsVm,
+        searchViewModel: searchVm,
+      );
+      if (!context.mounted) return;
+      if (saved) {
+        showAppSnackBar(
+          context,
+          SnackBar(content: Text(context.l10n.dataExported)),
+        );
+      }
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'dataTransfer.export');
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        SnackBar(content: Text(context.l10n.dataExportFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _transferring = false);
+    }
+  }
+
+  Future<void> _importData(BuildContext context) async {
+    if (_transferring) return;
+    final transfer =
+        context.read<DataTransferService?>() ?? DataTransferService();
+    final settingsVm = context.read<SettingsViewModel>();
+    final searchVm = context.read<SearchViewModel>();
+    final notifications = context.read<NotificationService?>();
+
+    setState(() => _transferring = true);
+    DataBackup? backup;
+    try {
+      backup = await transfer.pickAndParseBackup();
+    } on FormatException {
+      if (mounted) setState(() => _transferring = false);
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        SnackBar(content: Text(context.l10n.invalidBackupFile)),
+      );
+      return;
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'dataTransfer.pick');
+      if (mounted) setState(() => _transferring = false);
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        SnackBar(content: Text(context.l10n.dataImportFailed)),
+      );
+      return;
+    }
+
+    if (mounted) setState(() => _transferring = false);
+    if (backup == null || !context.mounted) return;
+
+    final l10n = context.l10n;
+    final selected = await showDataTransferSheet(
+      context,
+      title: l10n.importData,
+      actionLabel: l10n.importAction,
+      availableCategories: backup.availableCategories,
+    );
+    if (selected == null || selected.isEmpty || !context.mounted) return;
+
+    setState(() => _transferring = true);
+    try {
+      await transfer.applyBackup(
+        backup: backup,
+        categories: selected,
+        settingsViewModel: settingsVm,
+        searchViewModel: searchVm,
+        notificationService: notifications,
+      );
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        SnackBar(content: Text(context.l10n.dataImported)),
+      );
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'dataTransfer.import');
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        SnackBar(content: Text(context.l10n.dataImportFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _transferring = false);
+    }
   }
 
   Future<void> _toggleNotifications(

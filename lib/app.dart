@@ -15,6 +15,7 @@ import 'viewmodels/settings_viewmodel.dart';
 import 'viewmodels/similar_hadith_viewmodel.dart';
 import 'views/main_shell.dart';
 import 'views/similar_hadith/similar_hadith_view.dart';
+import 'services/data_transfer_service.dart';
 import 'services/notification_service.dart';
 import 'services/telemetry/telemetry_service.dart';
 import 'services/update_service.dart';
@@ -27,6 +28,7 @@ class HadithSearcherApp extends StatelessWidget {
   final ColorSchemePreference initialColorScheme;
   final TelemetryService telemetry;
   final NotificationService? notificationService;
+  final DataTransferService? dataTransferService;
   final Future<void>? startupReady;
 
   const HadithSearcherApp({
@@ -35,6 +37,7 @@ class HadithSearcherApp extends StatelessWidget {
     this.initialColorScheme = ColorSchemePreference.classic,
     required this.telemetry,
     this.notificationService,
+    this.dataTransferService,
     this.startupReady,
   });
 
@@ -43,6 +46,9 @@ class HadithSearcherApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => UpdateService()),
+        Provider<DataTransferService>.value(
+          value: dataTransferService ?? DataTransferService(),
+        ),
         if (notificationService != null)
           ChangeNotifierProvider.value(value: notificationService!)
         else

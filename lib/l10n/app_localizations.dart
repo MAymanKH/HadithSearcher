@@ -1279,6 +1279,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday'**
   String get yesterday;
+
+  /// No description provided for @exportData.
+  ///
+  /// In en, this message translates to:
+  /// **'Export data'**
+  String get exportData;
+
+  /// No description provided for @importData.
+  ///
+  /// In en, this message translates to:
+  /// **'Import data'**
+  String get importData;
+
+  /// No description provided for @exportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get exportAction;
+
+  /// No description provided for @importAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importAction;
+
+  /// No description provided for @allData.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get allData;
+
+  /// No description provided for @savedHadiths.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved hadiths'**
+  String get savedHadiths;
+
+  /// No description provided for @savedFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved filters'**
+  String get savedFilters;
+
+  /// No description provided for @searchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Search history'**
+  String get searchHistory;
+
+  /// No description provided for @dataExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Data exported.'**
+  String get dataExported;
+
+  /// No description provided for @dataExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export data. Try again.'**
+  String get dataExportFailed;
+
+  /// No description provided for @dataImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Data imported.'**
+  String get dataImported;
+
+  /// No description provided for @dataImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import data. Try again.'**
+  String get dataImportFailed;
+
+  /// No description provided for @invalidBackupFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a valid backup.'**
+  String get invalidBackupFile;
 }
 
 class _AppLocalizationsDelegate

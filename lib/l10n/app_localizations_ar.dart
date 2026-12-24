@@ -641,4 +641,43 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get yesterday => 'أمس';
+
+  @override
+  String get exportData => 'تصدير البيانات';
+
+  @override
+  String get importData => 'استيراد البيانات';
+
+  @override
+  String get exportAction => 'تصدير';
+
+  @override
+  String get importAction => 'استيراد';
+
+  @override
+  String get allData => 'الكل';
+
+  @override
+  String get savedHadiths => 'الأحاديث المحفوظة';
+
+  @override
+  String get savedFilters => 'عوامل التصفية المحفوظة';
+
+  @override
+  String get searchHistory => 'سجل البحث';
+
+  @override
+  String get dataExported => 'تم تصدير البيانات.';
+
+  @override
+  String get dataExportFailed => 'تعذر تصدير البيانات. حاول مرة أخرى.';
+
+  @override
+  String get dataImported => 'تم استيراد البيانات.';
+
+  @override
+  String get dataImportFailed => 'تعذر استيراد البيانات. حاول مرة أخرى.';
+
+  @override
+  String get invalidBackupFile => 'هذا الملف ليس نسخة احتياطية صالحة.';
 }
