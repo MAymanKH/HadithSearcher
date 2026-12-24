@@ -10,6 +10,7 @@ Hadith Searcher is a Flutter app with Android platform code for incoming text sh
 | Search, similar hadiths, favourites, and settings state | [`lib/viewmodels/`](../lib/viewmodels/) |
 | Dorar API queries and response mapping | [`ApiService`](../lib/services/api_service.dart) and [`lib/models/`](../lib/models/) |
 | Cached filter choices | [`FilterCatalogService`](../lib/services/filter_catalog_service.dart) |
+| Remote notifications and archive | [`NotificationService`](../lib/services/notification_service.dart), [`RemoteNotification`](../lib/models/remote_notification.dart), and [`android/app/src/main/kotlin/com/moaymandev/hadithsearcher/notifications/`](../android/app/src/main/kotlin/com/moaymandev/hadithsearcher/notifications/). See [Remote notifications](notifications.md). |
 | Saved hadiths and preferences | [`DatabaseService`](../lib/services/database_service.dart) stores saved hadiths in SQLite. [`SettingsService`](../lib/services/settings_service.dart) stores preferences with SharedPreferences. |
 | Appearance and translated UI | [`lib/core/theme/`](../lib/core/theme/) and [`lib/l10n/`](../lib/l10n/) |
 

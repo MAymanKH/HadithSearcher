@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hadith Searcher Notification Composer</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-alt: #f0f2f5;
+      --border: #d8dde6;
+      --text: #18202c;
+      --muted: #5a6577;
+      --accent: #1f6f54;
+      --accent-hover: #175742;
+      --danger: #b42318;
+      --warn: #b54708;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11151c;
+        --surface: #191f2a;
+        --surface-alt: #222a38;
+        --border: #313c4e;
+        --text: #edf1f7;
+        --muted: #9aa6b8;
+        --accent: #3aa37e;
+        --accent-hover: #49ba92;
+        --danger: #f97066;
+        --warn: #f79009;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button, .file-label {
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, .file-label:hover {
+      border-color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.danger {
+      color: var(--danger);
+    }
+    input[type="file"] { display: none; }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 560px) {
+      .field-grid { grid-template-columns: 1fr; }
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field.full { grid-column: 1 / -1; }
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="url"],
+    input[type="datetime-local"],
+    select,
+    textarea {
+      width: 100%;
+      font: inherit;
+      font-size: 0.95rem;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 92px;
+    }
+    .inline-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .inline-check input { width: auto; }
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .status {
+      font-size: 0.85rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.error { color: var(--danger); border: 1px solid var(--danger); }
+    .status.warn { color: var(--warn); border: 1px solid var(--warn); }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .item-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .item-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .item-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .item-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.75rem;
+    }
+    .item-body {
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .item-actions button {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+    pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      overflow: auto;
+      max-height: 360px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 12px;
+      font-size: 0.9rem;
+    }
+    .paste-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .paste-box.open { display: flex; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Hadith Searcher Notification Composer</h1>
+      <p>Static JSON feed editor for <code>https://hadith-searcher-notifications.pages.dev/notifications.json</code></p>
+    </div>
+    <div class="toolbar">
+      <label class="file-label">
+        Import JSON
+        <input type="file" id="importFile" accept=".json,application/json">
+      </label>
+      <button type="button" id="togglePasteBtn">Paste JSON</button>
+      <button type="button" id="copyBtn">Copy JSON</button>
+      <button type="button" class="primary" id="exportBtn">Export notifications.json</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-header">
+        <h2 id="formHeading">New notification</h2>
+        <button type="button" id="newBtn">Reset form</button>
+      </div>
+
+      <div id="statusMsg" class="status"></div>
+
+      <div id="pasteBox" class="paste-box">
+        <label for="pasteInput">Paste existing notifications.json</label>
+        <textarea id="pasteInput" placeholder='{"notifications": [...]}'></textarea>
+        <div class="form-actions">
+          <button type="button" class="primary" id="applyPasteBtn">Load pasted JSON</button>
+          <button type="button" id="cancelPasteBtn">Cancel</button>
+        </div>
+      </div>
+
+      <form id="notifForm">
+        <div class="field-grid">
+          <div class="field">
+            <label for="idInput">ID (unique integer)</label>
+            <input type="number" id="idInput" min="1" step="1" required>
+          </div>
+          <div class="field">
+            <label for="categoryInput">Category</label>
+            <input type="text" id="categoryInput" list="categoryPresets" placeholder="hadith" required>
+            <datalist id="categoryPresets">
+              <option value="hadith"></option>
+              <option value="update"></option>
+              <option value="announcement"></option>
+            </datalist>
+          </div>
+          <div class="field full">
+            <label for="titleInput">Title</label>
+            <input type="text" id="titleInput" dir="auto" placeholder="حديث اليوم" required>
+          </div>
+          <div class="field full">
+            <label for="bodyInput">Body</label>
+            <textarea id="bodyInput" dir="auto" placeholder="خيركم من تعلم القرآن وعلمه" required></textarea>
+          </div>
+          <div class="field">
+            <label for="publishedInput">Published at (local time)</label>
+            <input type="datetime-local" id="publishedInput" step="1" required>
+          </div>
+          <div class="field">
+            <label for="expiresInput">Expires at (local time)</label>
+            <input type="datetime-local" id="expiresInput" step="1">
+            <label class="inline-check">
+              <input type="checkbox" id="hasExpiryCheckbox" checked>
+              Include expiration (default: +7 days)
+            </label>
+          </div>
+          <div class="field">
+            <label for="actionSelect">Action</label>
+            <select id="actionSelect">
+              <option value="search">search (search using body)</option>
+              <option value="update">update (check for updates)</option>
+              <option value="url">url (open external URL)</option>
+              <option value="none">none (open notification history)</option>
+            </select>
+          </div>
+          <div class="field" id="urlField">
+            <label for="urlInput">URL (for url action)</label>
+            <input type="url" id="urlInput" placeholder="https://example.com">
+          </div>
+          <div class="field">
+            <label for="minVersionInput">Min app version (optional)</label>
+            <input type="text" id="minVersionInput" placeholder="e.g. 3.0.8">
+          </div>
+          <div class="field">
+            <label for="maxVersionInput">Max app version (optional)</label>
+            <input type="text" id="maxVersionInput" placeholder="e.g. 3.1.0">
+          </div>
+        </div>
+
+        <div class="form-actions" style="margin-top: 14px;">
+          <button type="submit" class="primary" id="saveBtn">Add notification</button>
+          <button type="button" id="nowBtn">Set now / +7d</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Notifications (<span id="countLabel">0</span>)</h2>
+        <button type="button" class="danger" id="clearAllBtn">Clear all</button>
+      </div>
+      <div id="listContainer" class="list"></div>
+
+      <div class="panel-header" style="margin-top: 6px;">
+        <h2>JSON preview</h2>
+      </div>
+      <pre id="jsonPreview"></pre>
+    </section>
+  </main>
+
+  <script>
+    let notifications = [];
+    let editingIndex = -1;
+
+    const $ = (id) => document.getElementById(id);
+
+    function pad(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function toLocalInputValue(date) {
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function toIsoWithOffset(localValue) {
+      const date = new Date(localValue);
+      if (Number.isNaN(date.getTime())) return null;
+      const offsetMinutes = -date.getTimezoneOffset();
+      const sign = offsetMinutes >= 0 ? '+' : '-';
+      const absMinutes = Math.abs(offsetMinutes);
+      const offsetHours = pad(Math.floor(absMinutes / 60));
+      const offsetRem = pad(absMinutes % 60);
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${offsetHours}:${offsetRem}`;
+    }
+
+    function nextUniqueId() {
+      if (notifications.length === 0) return 1;
+      return Math.max(...notifications.map((n) => Number(n.id) || 0)) + 1;
+    }
+
+    function setDefaultTimestamps() {
+      const now = new Date();
+      const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      $('publishedInput').value = toLocalInputValue(now);
+      $('expiresInput').value = toLocalInputValue(expires);
+      $('hasExpiryCheckbox').checked = true;
+      syncExpiryState();
+    }
+
+    function syncExpiryState() {
+      const enabled = $('hasExpiryCheckbox').checked;
+      $('expiresInput').disabled = !enabled;
+      if (enabled && !$('expiresInput').value) {
+        const base = $('publishedInput').value ? new Date($('publishedInput').value) : new Date();
+        const expires = new Date(base.getTime() + 7 * 24 * 60 * 60 * 1000);
+        $('expiresInput').value = toLocalInputValue(expires);
+      }
+    }
+
+    function syncActionState() {
+      const isUrl = $('actionSelect').value === 'url';
+      $('urlField').style.opacity = isUrl ? '1' : '0.5';
+      $('urlInput').required = isUrl;
+    }
+
+    function showStatus(text, type = '') {
+      const el = $('statusMsg');
+      el.textContent = text;
+      el.className = `status show ${type}`.trim();
+    }
+
+    function clearStatus() {
+      const el = $('statusMsg');
+      el.className = 'status';
+      el.textContent = '';
+    }
+
+    function resetForm() {
+      editingIndex = -1;
+      $('formHeading').textContent = 'New notification';
+      $('saveBtn').textContent = 'Add notification';
+      $('idInput').value = nextUniqueId();
+      $('categoryInput').value = 'hadith';
+      $('titleInput').value = '';
+      $('bodyInput').value = '';
+      $('actionSelect').value = 'search';
+      $('urlInput').value = '';
+      $('minVersionInput').value = '';
+      $('maxVersionInput').value = '';
+      setDefaultTimestamps();
+      syncActionState();
+      render();
+    }
+
+    function buildOutputJson() {
+      const sorted = [...notifications].sort((a, b) => {
+        const diff = new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+        if (diff !== 0) return diff;
+        return b.id - a.id;
+      });
+      return JSON.stringify({ notifications: sorted }, null, 2) + '\n';
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function render() {
+      $('countLabel').textContent = notifications.length;
+      const list = $('listContainer');
+      if (notifications.length === 0) {
+        list.innerHTML = '<div class="empty">No notifications yet. Add one on the left or import an existing feed.</div>';
+      } else {
+        list.innerHTML = notifications.map((item, idx) => {
+          const channel = item.category.toLowerCase() === 'hadith'
+            ? 'Hadiths'
+            : item.category.toLowerCase() === 'update'
+              ? 'Updates'
+              : 'Others';
+          const selectedClass = idx === editingIndex ? 'selected' : '';
+          const versionBadge = (item.min_version || item.max_version)
+            ? `<span class="badge">v: ${escapeHtml(item.min_version || '*')}..${escapeHtml(item.max_version || '*')}</span>`
+            : '';
+          return `
+            <div class="item-card ${selectedClass}">
+              <div class="item-top">
+                <span class="item-title" dir="auto">#${item.id} · ${escapeHtml(item.title)}</span>
+                <span class="badge">${escapeHtml(item.category)} → ${channel}</span>
+              </div>
+              <div class="item-body" dir="auto">${escapeHtml(item.body)}</div>
+              <div class="item-meta">
+                <span>action: ${escapeHtml(item.action || 'none')}</span>
+                <span>published: ${escapeHtml(item.published_at)}</span>
+                ${item.expires_at ? `<span>expires: ${escapeHtml(item.expires_at)}</span>` : '<span>no expiry</span>'}
+                ${versionBadge}
+              </div>
+              <div class="item-actions">
+                <button type="button" onclick="editItem(${idx})">Edit</button>
+                <button type="button" onclick="duplicateItem(${idx})">Duplicate</button>
+                <button type="button" class="danger" onclick="deleteItem(${idx})">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      $('jsonPreview').textContent = buildOutputJson();
+    }
+
+    window.editItem = function (idx) {
+      const item = notifications[idx];
+      if (!item) return;
+      editingIndex = idx;
+      $('formHeading').textContent = `Edit notification #${item.id}`;
+      $('saveBtn').textContent = 'Save changes';
+      $('idInput').value = item.id;
+      $('categoryInput').value = item.category;
+      $('titleInput').value = item.title;
+      $('bodyInput').value = item.body;
+      $('publishedInput').value = toLocalInputValue(new Date(item.published_at));
+      if (item.expires_at) {
+        $('hasExpiryCheckbox').checked = true;
+        $('expiresInput').value = toLocalInputValue(new Date(item.expires_at));
+      } else {
+        $('hasExpiryCheckbox').checked = false;
+        $('expiresInput').value = '';
+      }
+      syncExpiryState();
+      $('actionSelect').value = item.action || 'none';
+      $('urlInput').value = item.url || '';
+      $('minVersionInput').value = item.min_version || '';
+      $('maxVersionInput').value = item.max_version || '';
+      syncActionState();
+      clearStatus();
+      render();
+    };
+
+    window.duplicateItem = function (idx) {
+      const item = notifications[idx];
+      if (!item) return;
+      const now = new Date();
+      const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const copy = {
+        ...item,
+        id: nextUniqueId(),
+        published_at: toIsoWithOffset(toLocalInputValue(now)),
+        ...(item.expires_at ? { expires_at: toIsoWithOffset(toLocalInputValue(expires)) } : {}),
+      };
+      notifications.unshift(copy);
+      showStatus(`Duplicated as #${copy.id}.`);
+      resetForm();
+    };
+
+    window.deleteItem = function (idx) {
+      const removed = notifications.splice(idx, 1)[0];
+      if (editingIndex === idx) {
+        resetForm();
+      } else {
+        if (editingIndex > idx) editingIndex--;
+        render();
+      }
+      if (removed) showStatus(`Deleted notification #${removed.id}.`);
+    };
+
+    function parseImportedFeed(rawText) {
+      const parsed = JSON.parse(rawText);
+      const list = Array.isArray(parsed) ? parsed : parsed?.notifications;
+      if (!Array.isArray(list)) {
+        throw new Error('JSON must be an array or an object with a "notifications" array.');
+      }
+      notifications = list.filter((item) => item && typeof item === 'object');
+      showStatus(`Imported ${notifications.length} notification(s).`);
+      resetForm();
+    }
+
+    $('notifForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearStatus();
+
+      const id = parseInt($('idInput').value, 10);
+      if (!Number.isInteger(id) || id <= 0) {
+        showStatus('ID must be a positive integer.', 'error');
+        return;
+      }
+      const duplicate = notifications.some((n, i) => n.id === id && i !== editingIndex);
+      if (duplicate) {
+        showStatus(`ID #${id} already exists. Choose a unique ID.`, 'error');
+        return;
+      }
+
+      const category = $('categoryInput').value.trim();
+      const title = $('titleInput').value.trim();
+      const body = $('bodyInput').value.trim();
+      const publishedAt = toIsoWithOffset($('publishedInput').value);
+      if (!category || !title || !body || !publishedAt) {
+        showStatus('Category, title, body, and published timestamp are required.', 'error');
+        return;
+      }
+
+      let expiresAt = null;
+      if ($('hasExpiryCheckbox').checked) {
+        expiresAt = toIsoWithOffset($('expiresInput').value);
+        if (!expiresAt) {
+          showStatus('Invalid expiration timestamp.', 'error');
+          return;
+        }
+        if (new Date(expiresAt).getTime() <= new Date(publishedAt).getTime()) {
+          showStatus('Expiration must be after publication time.', 'error');
+          return;
+        }
+      }
+
+      const action = $('actionSelect').value;
+      const url = $('urlInput').value.trim();
+      if (action === 'url') {
+        try {
+          const parsedUrl = new URL(url);
+          if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+            throw new Error('Protocol must be http or https.');
+          }
+        } catch {
+          showStatus('Provide a valid http:// or https:// URL for url actions.', 'error');
+          return;
+        }
+      }
+
+      const minVersion = $('minVersionInput').value.trim();
+      const maxVersion = $('maxVersionInput').value.trim();
+
+      const entry = {
+        id,
+        category,
+        title,
+        body,
+        published_at: publishedAt,
+        ...(expiresAt ? { expires_at: expiresAt } : {}),
+        action,
+        ...(action === 'url' ? { url } : {}),
+        ...(minVersion ? { min_version: minVersion } : {}),
+        ...(maxVersion ? { max_version: maxVersion } : {}),
+      };
+
+      if (editingIndex >= 0) {
+        notifications[editingIndex] = entry;
+        showStatus(`Updated notification #${entry.id}.`);
+      } else {
+        notifications.unshift(entry);
+        showStatus(`Added notification #${entry.id}.`);
+      }
+      resetForm();
+    });
+
+    $('hasExpiryCheckbox').addEventListener('change', syncExpiryState);
+    $('actionSelect').addEventListener('change', syncActionState);
+    $('newBtn').addEventListener('click', () => { clearStatus(); resetForm(); });
+    $('nowBtn').addEventListener('click', setDefaultTimestamps);
+
+    $('importFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        parseImportedFeed(await file.text());
+      } catch (err) {
+        showStatus(`Import failed: ${err.message}`, 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    $('togglePasteBtn').addEventListener('click', () => {
+      $('pasteBox').classList.toggle('open');
+    });
+    $('cancelPasteBtn').addEventListener('click', () => {
+      $('pasteBox').classList.remove('open');
+      $('pasteInput').value = '';
+    });
+    $('applyPasteBtn').addEventListener('click', () => {
+      try {
+        parseImportedFeed($('pasteInput').value);
+        $('pasteBox').classList.remove('open');
+        $('pasteInput').value = '';
+      } catch (err) {
+        showStatus(`Import failed: ${err.message}`, 'error');
+      }
+    });
+
+    $('copyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(buildOutputJson());
+        showStatus('Copied notifications JSON to clipboard.');
+      } catch {
+        showStatus('Could not copy automatically. Copy from the JSON preview.', 'warn');
+      }
+    });
+
+    $('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([buildOutputJson()], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'notifications.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus('Exported notifications.json.');
+    });
+
+    $('clearAllBtn').addEventListener('click', () => {
+      if (notifications.length === 0) return;
+      if (!confirm('Remove all notifications from this workspace?')) return;
+      notifications = [];
+      resetForm();
+      showStatus('Cleared all notifications.');
+    });
+
+    resetForm();
+  </script>
+</body>
+</html>
