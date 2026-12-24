@@ -126,7 +126,7 @@ class SettingsView extends StatelessWidget {
             content: Text(context.l10n.notificationsPermissionDenied),
             action: SnackBarAction(
               label: context.l10n.openSettings,
-              onPressed: () => notifications?.openNotificationSettings(),
+              onPressed: () => notifications.openNotificationSettings(),
             ),
           ),
         );

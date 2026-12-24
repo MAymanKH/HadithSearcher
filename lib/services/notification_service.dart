@@ -24,7 +24,10 @@ abstract class NotificationPlatform {
     required bool resetBaseline,
   });
   Future<void> syncForeground({bool force = false});
-  Future<String?> getHistoryJson({required bool forceRefresh});
+  Future<String?> getHistoryJson({
+    required bool forceRefresh,
+    bool cacheOnly = false,
+  });
   Future<NotificationTapAction?> consumePendingAction();
   void setActionHandler(void Function(NotificationTapAction action)? handler);
 }
@@ -95,11 +98,15 @@ class MethodChannelNotificationPlatform implements NotificationPlatform {
   }
 
   @override
-  Future<String?> getHistoryJson({required bool forceRefresh}) async {
+  Future<String?> getHistoryJson({
+    required bool forceRefresh,
+    bool cacheOnly = false,
+  }) async {
     if (!_isAndroid) return null;
     try {
       return await channel.invokeMethod<String>('getHistoryJson', {
         'forceRefresh': forceRefresh,
+        'cacheOnly': cacheOnly,
       });
     } on MissingPluginException {
       return null;
@@ -244,6 +251,9 @@ class NotificationService extends ChangeNotifier {
   /// Loads Notification History: returns all published, applicable entries
   /// (including expired ones and entries predating installation), sorted newest
   /// first, cached for offline access.
+  ///
+  /// When [forceRefresh] is false, cached entries are displayed immediately
+  /// before revalidating against the remote feed in the same call.
   Future<void> loadHistory({bool forceRefresh = false}) async {
     if (_isLoadingHistory) return;
     _isLoadingHistory = true;
@@ -253,14 +263,29 @@ class NotificationService extends ChangeNotifier {
     try {
       final info = await _packageInfo();
       final appVersion = info.version;
-      final now = _now();
+
+      if (!forceRefresh) {
+        final cachedJson = await _platform.getHistoryJson(
+          forceRefresh: false,
+          cacheOnly: true,
+        );
+        if (cachedJson != null && cachedJson.trim().isNotEmpty) {
+          _applyHistoryJson(cachedJson, appVersion);
+          if (!_disposed) notifyListeners();
+        }
+      }
 
       String? rawJson = await _platform.getHistoryJson(
-        forceRefresh: forceRefresh,
+        forceRefresh: true,
+        cacheOnly: false,
       );
 
       // Fallback for non-Android platforms or widget tests without a native bridge.
-      if (rawJson == null && _platform is MethodChannelNotificationPlatform) {
+      final shouldUseDartFallback =
+          rawJson == null &&
+          _platform is MethodChannelNotificationPlatform &&
+          (kIsWeb || !Platform.isAndroid);
+      if (shouldUseDartFallback) {
         try {
           final response = await retryGet(
             () => _httpGet(Uri.parse(feedUrl)),
@@ -268,31 +293,39 @@ class NotificationService extends ChangeNotifier {
           );
           if (response.statusCode == 200) {
             rawJson = response.body;
-          } else {
+          } else if (_history.isEmpty) {
             _historyFailed = true;
           }
         } catch (_) {
-          _historyFailed = true;
+          if (_history.isEmpty) {
+            _historyFailed = true;
+          }
         }
       }
 
       if (rawJson != null && rawJson.trim().isNotEmpty) {
-        final parsed = RemoteNotification.parseFeed(rawJson);
-        _history = NotificationDeliveryPlanner.selectForHistory(
-          feed: parsed,
-          appVersion: appVersion,
-          now: now,
-        );
-        _historyFailed = false;
+        _applyHistoryJson(rawJson, appVersion);
       } else if (_history.isEmpty) {
         _historyFailed = rawJson == null;
       }
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'notifications.loadHistory');
-      _historyFailed = true;
+      if (_history.isEmpty) {
+        _historyFailed = true;
+      }
     } finally {
       _isLoadingHistory = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  void _applyHistoryJson(String rawJson, String appVersion) {
+    final parsed = RemoteNotification.parseFeed(rawJson);
+    _history = NotificationDeliveryPlanner.selectForHistory(
+      feed: parsed,
+      appVersion: appVersion,
+      now: _now(),
+    );
+    _historyFailed = false;
   }
 }

@@ -2,6 +2,7 @@ package com.moaymandev.hadithsearcher.notifications
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -78,45 +79,52 @@ object NotificationFeedParser {
         return result
     }
 
+    private fun JSONObject.optNonNullString(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        return (opt(key) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
     private fun parseItem(obj: JSONObject): RemoteNotificationItem? {
-        val id = obj.optInt("id", -1)
+        val rawId = obj.opt("id") ?: return null
+        val id = when (rawId) {
+            is Int -> rawId
+            is Long -> if (rawId in 1..Int.MAX_VALUE) rawId.toInt() else -1
+            else -> -1
+        }
         if (id <= 0) return null
 
-        val category = obj.optString("category", "").trim()
-        val title = obj.optString("title", "").trim()
-        val body = obj.optString("body", "").trim()
-        val publishedRaw = obj.optString("published_at", "").trim()
-        if (category.isEmpty() || title.isEmpty() || body.isEmpty() || publishedRaw.isEmpty()) {
-            return null
-        }
+        val category = obj.optNonNullString("category") ?: return null
+        val title = obj.optNonNullString("title") ?: return null
+        val body = obj.optNonNullString("body") ?: return null
+        val publishedRaw = obj.optNonNullString("published_at") ?: return null
 
         val publishedAtMs = parseIsoTimestampMs(publishedRaw) ?: return null
 
-        val expiresAtMs = if (obj.isNull("expires_at") || !obj.has("expires_at")) {
+        val expiresAtMs = if (!obj.has("expires_at") || obj.isNull("expires_at")) {
             null
         } else {
-            val expiresRaw = obj.optString("expires_at", "").trim()
-            if (expiresRaw.isEmpty()) return null
+            val expiresRaw = obj.optNonNullString("expires_at") ?: return null
             parseIsoTimestampMs(expiresRaw) ?: return null
         }
 
-        var action = when (obj.optString("action", "none").trim().lowercase()) {
+        var action = when (obj.optNonNullString("action")?.lowercase()) {
             "search" -> "search"
             "update" -> "update"
             "url" -> "url"
             else -> "none"
         }
 
-        val url = obj.optString("url", "").trim().takeIf { candidate ->
-            candidate.startsWith("https://", ignoreCase = true) ||
-                candidate.startsWith("http://", ignoreCase = true)
+        val url = obj.optNonNullString("url")?.takeIf { candidate ->
+            val uri = runCatching { URI(candidate) }.getOrNull()
+            val scheme = uri?.scheme?.lowercase()
+            (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank()
         }
         if (action == "url" && url == null) {
             action = "none"
         }
 
-        val minVersion = obj.optString("min_version", "").trim().takeIf { it.isNotEmpty() }
-        val maxVersion = obj.optString("max_version", "").trim().takeIf { it.isNotEmpty() }
+        val minVersion = obj.optNonNullString("min_version")
+        val maxVersion = obj.optNonNullString("max_version")
 
         return RemoteNotificationItem(
             id = id,

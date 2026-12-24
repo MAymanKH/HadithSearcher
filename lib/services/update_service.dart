@@ -55,9 +55,13 @@ class UpdateService extends ChangeNotifier {
   final Future<bool> Function(Uri) openUrl;
 
   bool isChecking = false;
+  bool isDialogOpen = false;
   bool failed = false;
   String? installedVersion;
   bool _disposed = false;
+  Future<List<AvailableUpdate>>? _inFlightCheck;
+  bool _inFlightWasAutomatic = false;
+  bool _lastCheckPerformedNetwork = false;
 
   @override
   void dispose() {
@@ -88,9 +92,29 @@ class UpdateService extends ChangeNotifier {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   Future<List<AvailableUpdate>> check({bool automatic = false}) async {
-    if (isChecking) return [];
+    final inFlight = _inFlightCheck;
+    if (inFlight != null) {
+      if (automatic || !_inFlightWasAutomatic) return [];
+      final prior = await inFlight;
+      if (_lastCheckPerformedNetwork) return prior;
+    }
+    _inFlightWasAutomatic = automatic;
+    final future = _runCheck(automatic: automatic);
+    _inFlightCheck = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightCheck, future)) {
+        _inFlightCheck = null;
+        _inFlightWasAutomatic = false;
+      }
+    }
+  }
+
+  Future<List<AvailableUpdate>> _runCheck({required bool automatic}) async {
     isChecking = true;
     failed = false;
+    _lastCheckPerformedNetwork = false;
     notifyListeners();
     try {
       if (automatic &&
@@ -112,6 +136,7 @@ class UpdateService extends ChangeNotifier {
       if (automatic) {
         await preferences.setInt(key, _now().millisecondsSinceEpoch);
       }
+      _lastCheckPerformedNetwork = true;
       if (channel == UpdateChannel.play) {
         final code = await _checkPlayVersion();
         return code != null && code > installedCode

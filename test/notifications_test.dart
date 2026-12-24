@@ -19,6 +19,7 @@ import 'telemetry/fake_backend.dart';
 
 class FakeNotificationPlatform implements NotificationPlatform {
   bool permissionGranted;
+  String? cachedHistoryJson;
   String? historyJson;
   NotificationTapAction? pendingAction;
   void Function(NotificationTapAction action)? _handler;
@@ -27,9 +28,11 @@ class FakeNotificationPlatform implements NotificationPlatform {
   int openSettingsCalls = 0;
   int syncForegroundCalls = 0;
   final List<Map<String, Object?>> configureCalls = [];
+  final List<({bool forceRefresh, bool cacheOnly})> historyCalls = [];
 
   FakeNotificationPlatform({
     this.permissionGranted = true,
+    this.cachedHistoryJson,
     this.historyJson,
     this.pendingAction,
   });
@@ -73,8 +76,14 @@ class FakeNotificationPlatform implements NotificationPlatform {
   }
 
   @override
-  Future<String?> getHistoryJson({required bool forceRefresh}) async =>
-      historyJson;
+  Future<String?> getHistoryJson({
+    required bool forceRefresh,
+    bool cacheOnly = false,
+  }) async {
+    historyCalls.add((forceRefresh: forceRefresh, cacheOnly: cacheOnly));
+    if (cacheOnly) return cachedHistoryJson ?? historyJson;
+    return historyJson;
+  }
 
   @override
   Future<NotificationTapAction?> consumePendingAction() async {
@@ -464,6 +473,71 @@ void main() {
       expect(find.text('البحث عن الحديث'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
+    });
+
+    test('loadHistory shows cached entries immediately then refreshes and keeps cache on offline failure', () async {
+      final now = DateTime.parse('2026-12-25T15:00:00Z');
+      final cached = jsonEncode({
+        'notifications': [
+          {
+            'id': 1,
+            'category': 'hadith',
+            'title': 'Cached entry',
+            'body': 'Old body',
+            'published_at': '2026-12-25T10:00:00Z',
+            'max_version': null,
+            'min_version': null,
+          },
+        ],
+      });
+      final fresh = jsonEncode({
+        'notifications': [
+          {
+            'id': 2,
+            'category': 'hadith',
+            'title': 'Fresh entry',
+            'body': 'New body',
+            'published_at': '2026-12-25T12:00:00Z',
+          },
+          {
+            'id': 1,
+            'category': 'hadith',
+            'title': 'Cached entry',
+            'body': 'Old body',
+            'published_at': '2026-12-25T10:00:00Z',
+          },
+        ],
+      });
+
+      final platform = FakeNotificationPlatform(
+        cachedHistoryJson: cached,
+        historyJson: fresh,
+      );
+      final service = NotificationService(
+        platform: platform,
+        packageInfo: () async => PackageInfo(
+          appName: 'Hadith Searcher',
+          packageName: 'com.moaymandev.hadithsearcher',
+          version: '3.0.8',
+          buildNumber: '270',
+        ),
+        now: () => now,
+      );
+      addTearDown(service.dispose);
+
+      await service.loadHistory();
+      expect(platform.historyCalls, [
+        (forceRefresh: false, cacheOnly: true),
+        (forceRefresh: true, cacheOnly: false),
+      ]);
+      expect(service.history.map((e) => e.id).toList(), [2, 1]);
+      expect(service.historyFailed, isFalse);
+
+      // Offline refresh keeps previously loaded entries without failing.
+      platform.historyJson = null;
+      await service.loadHistory(forceRefresh: true);
+      expect(service.history.map((e) => e.id).toList(), [2, 1]);
+      expect(service.historyFailed, isFalse);
     });
   });
 }

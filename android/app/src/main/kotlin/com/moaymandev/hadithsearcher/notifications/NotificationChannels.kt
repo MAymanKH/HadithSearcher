@@ -10,31 +10,15 @@ object NotificationChannels {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
-        val isArabic = language != "en"
-
-        val channels = listOf(
+        val channels = NotificationChannelType.entries.map { type ->
             NotificationChannel(
-                NotificationChannelType.HADITHS.id,
-                if (isArabic) "الأحاديث" else "Hadiths",
+                type.id,
+                channelTitle(type, language),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 enableVibration(true)
-            },
-            NotificationChannel(
-                NotificationChannelType.UPDATES.id,
-                if (isArabic) "التحديثات" else "Updates",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                enableVibration(true)
-            },
-            NotificationChannel(
-                NotificationChannelType.OTHERS.id,
-                if (isArabic) "أخرى" else "Others",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                enableVibration(true)
-            },
-        )
+            }
+        }
         manager.createNotificationChannels(channels)
     }
 

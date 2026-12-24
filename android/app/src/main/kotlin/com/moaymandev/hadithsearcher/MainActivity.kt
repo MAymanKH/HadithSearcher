@@ -38,6 +38,9 @@ class MainActivity : FlutterActivity() {
         } else {
             null
         }
+        if (id != null) {
+            NotificationPoster.cancelNotification(this, id)
+        }
         val body = intent.getStringExtra(NotificationPoster.EXTRA_NOTIFICATION_BODY).orEmpty()
         val url = intent.getStringExtra(NotificationPoster.EXTRA_NOTIFICATION_URL)
         val payload = mapOf<String, Any?>(
@@ -196,10 +199,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "getHistoryJson" -> {
                     val forceRefresh = call.argument<Boolean>("forceRefresh") ?: false
+                    val cacheOnly = call.argument<Boolean>("cacheOnly") ?: false
                     notificationExecutor.execute {
                         val json = NotificationEngine.getHistoryJson(
                             context = applicationContext,
                             forceRefresh = forceRefresh,
+                            cacheOnly = cacheOnly,
                         )
                         runOnUiThread { result.success(json) }
                     }

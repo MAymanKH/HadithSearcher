@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -182,4 +183,79 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     });
   }
+
+  testWidgets(
+    'manual check overlapping an automatic check shares result without duplicating dialog',
+    (tester) async {
+      final completer = Completer<int?>();
+      var playCalls = 0;
+      final updates = service(
+        check: () {
+          playCalls++;
+          return completer.future;
+        },
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: updates,
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: const UpdatePrompt(child: Scaffold(body: UpdateCheckButton())),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(updates.isChecking, isTrue);
+
+      final ctx = tester.element(find.byType(Scaffold));
+      final manualFuture = checkForUpdates(ctx);
+      completer.complete(14);
+      await tester.pumpAndSettle();
+
+      expect(playCalls, 1);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('لاحقاً'));
+      await tester.pumpAndSettle();
+      await manualFuture;
+    },
+  );
+
+  testWidgets(
+    'manual check still runs when automatic checks are disabled and in-flight',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'automaticUpdateChecks': false});
+      var playCalls = 0;
+      final updates = service(
+        check: () async {
+          playCalls++;
+          return 14;
+        },
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: updates,
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: const UpdatePrompt(child: Scaffold(body: UpdateCheckButton())),
+          ),
+        ),
+      );
+      final ctx = tester.element(find.byType(Scaffold));
+      await tester.pump();
+      final manualFuture = checkForUpdates(ctx);
+      await tester.pumpAndSettle();
+
+      expect(playCalls, 1);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('لاحقاً'));
+      await tester.pumpAndSettle();
+      await manualFuture;
+    },
+  );
 }

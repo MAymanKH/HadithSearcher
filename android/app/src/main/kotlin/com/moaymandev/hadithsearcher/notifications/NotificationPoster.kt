@@ -33,13 +33,17 @@ object NotificationPoster {
         return true
     }
 
+    fun cancelNotification(context: Context, id: Int) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_OFFSET + id)
+    }
+
     fun postBatch(
         context: Context,
         items: List<RemoteNotificationItem>,
         language: String,
-    ): Boolean {
-        if (items.isEmpty()) return false
-        if (!hasNotificationPermission(context)) return false
+    ): List<Int> {
+        if (items.isEmpty()) return emptyList()
+        if (!hasNotificationPermission(context)) return emptyList()
 
         NotificationChannels.ensureChannels(context, language)
         val manager = NotificationManagerCompat.from(context)
@@ -47,11 +51,15 @@ object NotificationPoster {
             context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         val isArabic = language != "en"
         val searchActionLabel = if (isArabic) "البحث عن الحديث" else "Search hadith"
+        val postedIds = ArrayList<Int>(items.size)
 
         val byChannel = items.groupBy { it.channel }
         for ((channel, channelItems) in byChannel) {
-            val activeCount = activeChannelNotificationCount(systemManager, channel)
-            val shouldGroup = channelItems.size > 1 || activeCount > 0
+            val existing = activeChannelNotifications(systemManager, channel)
+            val batchNotificationIds = channelItems.map { NOTIFICATION_ID_OFFSET + it.id }.toSet()
+            val priorDistinct = existing.filter { it.notificationId !in batchNotificationIds }
+            val shouldGroup = channelItems.size > 1 || priorDistinct.isNotEmpty()
+            val postedChannelItems = ArrayList<RemoteNotificationItem>(channelItems.size)
 
             for (item in channelItems) {
                 val notificationId = NOTIFICATION_ID_OFFSET + item.id
@@ -80,6 +88,7 @@ object NotificationPoster {
                     .setWhen(item.publishedAtMs)
                     .setShowWhen(true)
                     .setContentIntent(tapPendingIntent)
+                    .setGroup(channel.groupKey)
 
                 if (item.action == "search") {
                     val searchIntent = buildMainIntent(
@@ -99,20 +108,20 @@ object NotificationPoster {
                 }
 
                 if (shouldGroup) {
-                    builder
-                        .setGroup(channel.groupKey)
-                        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+                    builder.setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
                 }
 
                 try {
                     manager.notify(notificationId, builder.build())
+                    postedIds.add(item.id)
+                    postedChannelItems.add(item)
                 } catch (_: SecurityException) {
-                    return false
+                    return postedIds
                 }
             }
 
-            if (shouldGroup) {
-                val totalCount = activeCount + channelItems.size
+            if (shouldGroup && postedChannelItems.isNotEmpty()) {
+                val totalCount = priorDistinct.size + postedChannelItems.size
                 val channelLabel = NotificationChannels.channelTitle(channel, language)
                 val summaryText = if (isArabic) {
                     "$totalCount إشعارات"
@@ -122,8 +131,12 @@ object NotificationPoster {
                 val inboxStyle = NotificationCompat.InboxStyle()
                     .setBigContentTitle(channelLabel)
                     .setSummaryText(summaryText)
-                for (item in channelItems.takeLast(5)) {
-                    inboxStyle.addLine("${item.title}: ${item.body}")
+                val summaryLines = buildList {
+                    priorDistinct.mapNotNullTo(this) { it.line }
+                    postedChannelItems.mapTo(this) { "${it.title}: ${it.body}" }
+                }
+                for (line in summaryLines.takeLast(5)) {
+                    inboxStyle.addLine(line)
                 }
                 val summaryIntent = buildMainIntent(
                     context = context,
@@ -155,24 +168,45 @@ object NotificationPoster {
                 try {
                     manager.notify(channel.summaryNotificationId, summaryNotification)
                 } catch (_: SecurityException) {
-                    return false
+                    return postedIds
                 }
             }
         }
-        return true
+        return postedIds
     }
 
-    private fun activeChannelNotificationCount(
+    private data class ActiveNotificationSummary(
+        val notificationId: Int,
+        val line: String?,
+    )
+
+    private fun activeChannelNotifications(
         manager: NotificationManager?,
         channel: NotificationChannelType,
-    ): Int {
-        if (manager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return 0
+    ): List<ActiveNotificationSummary> {
+        if (manager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return emptyList()
         return runCatching {
-            manager.activeNotifications.count { active ->
-                active.id != channel.summaryNotificationId &&
-                    active.notification.group == channel.groupKey
-            }
-        }.getOrDefault(0)
+            manager.activeNotifications
+                .filter { active ->
+                    active.id != channel.summaryNotificationId &&
+                        active.notification.group == channel.groupKey
+                }
+                .sortedBy { it.postTime }
+                .map { active ->
+                    val extras = active.notification.extras
+                    val title = extras?.getCharSequence(NotificationCompat.EXTRA_TITLE)
+                        ?.toString()?.trim().orEmpty()
+                    val text = extras?.getCharSequence(NotificationCompat.EXTRA_TEXT)
+                        ?.toString()?.trim().orEmpty()
+                    val line = when {
+                        title.isNotEmpty() && text.isNotEmpty() -> "$title: $text"
+                        title.isNotEmpty() -> title
+                        text.isNotEmpty() -> text
+                        else -> null
+                    }
+                    ActiveNotificationSummary(active.id, line)
+                }
+        }.getOrDefault(emptyList())
     }
 
     private fun buildMainIntent(

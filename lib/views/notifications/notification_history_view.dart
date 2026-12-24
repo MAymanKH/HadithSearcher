@@ -206,12 +206,7 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
     final l10n = context.l10n;
     final localTime = timeFormat.format(item.publishedAt.toLocal());
 
-    final String? actionLabel = switch (item.action) {
-      NotificationActionType.search => l10n.searchHadith,
-      NotificationActionType.update => l10n.checkUpdates,
-      NotificationActionType.url => l10n.openLink,
-      NotificationActionType.none => null,
-    };
+    final actionLabel = item.action.label(l10n);
     final IconData? actionIcon = switch (item.action) {
       NotificationActionType.search => Icons.search_rounded,
       NotificationActionType.update => Icons.system_update_rounded,

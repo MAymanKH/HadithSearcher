@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../models/hadith_citation.dart';
+import '../models/remote_notification.dart';
 import '../models/search_option.dart';
 import '../models/search_params.dart';
 import '../models/settings.dart';
@@ -43,6 +44,15 @@ extension LocalizedFontWeight on FontWeightPreference {
   String label(AppLocalizations l) => switch (this) {
     FontWeightPreference.normal => l.normalWeight,
     FontWeightPreference.bold => l.boldWeight,
+  };
+}
+
+extension LocalizedNotificationAction on NotificationActionType {
+  String? label(AppLocalizations l) => switch (this) {
+    NotificationActionType.search => l.searchHadith,
+    NotificationActionType.update => l.checkUpdates,
+    NotificationActionType.url => l.openLink,
+    NotificationActionType.none => null,
   };
 }
 
