@@ -512,6 +512,8 @@ void main() {
         await tester.tap(find.widgetWithText(TextButton, 'التصفية'));
         await tester.pumpAndSettle();
         expect(requests.last.queryParameters['rawi[]'], '8918');
+        await tester.tap(find.byTooltip('إظهار عوامل التصفية النشطة'));
+        await tester.pumpAndSettle();
         expect(
           find.widgetWithText(Chip, 'الراوي: عمر بن الخطاب'),
           findsOneWidget,
@@ -634,7 +636,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('active filter row can be hidden without clearing filters', (
+  testWidgets('active filter row starts collapsed and can be toggled without clearing filters', (
     tester,
   ) async {
     await mount(tester);
@@ -643,9 +645,12 @@ void main() {
     vm.setSelectedOptions(SearchFilter.grade, [grades[1]]);
     await tester.pumpAndSettle();
     final activeFilters = List<String>.of(vm.activeFilters);
-    expect(find.byType(Chip), findsWidgets);
+    final transition = find.byKey(const ValueKey('active-filters-transition'));
+    expect(tester.getSize(transition).height, 0);
+    expect(find.byType(Chip), findsNothing);
+    expect(find.text('مسح'), findsNothing);
     final actions = tester.widget<AppBar>(find.byType(AppBar)).actions!;
-    expect((actions.first as IconButton).tooltip, 'إخفاء عوامل التصفية النشطة');
+    expect((actions.first as IconButton).tooltip, 'إظهار عوامل التصفية النشطة');
     expect(actions.last, isA<TextButton>());
     expect(find.byTooltip('البحث المتقدم'), findsNothing);
     final filtersButton = tester.getRect(
@@ -662,7 +667,14 @@ void main() {
       ),
       findsOneWidget,
     );
-    final transition = find.byKey(const ValueKey('active-filters-transition'));
+    await tester.tap(find.byTooltip('إظهار عوامل التصفية النشطة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getSize(transition).height, inExclusiveRange(0, 58));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(transition).height, 58);
+    expect(find.byType(Chip), findsWidgets);
+    expect(vm.activeFilters, activeFilters);
     await tester.tap(find.byTooltip('إخفاء عوامل التصفية النشطة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -682,13 +694,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Chip), findsNothing);
     await tester.tap(find.byTooltip('إظهار عوامل التصفية النشطة'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.getSize(transition).height, inExclusiveRange(0, 58));
     await tester.pumpAndSettle();
-    expect(tester.getSize(transition).height, 58);
     expect(find.byType(Chip), findsWidgets);
-    expect(vm.activeFilters, activeFilters);
     await tester.tap(find.text('مسح'));
     await tester.pumpAndSettle();
     expect(vm.activeFilters, isEmpty);
@@ -707,6 +714,7 @@ void main() {
               .element(find.byType(SearchView))
               .read<SearchViewModel>();
           vm.setSelectedOptions(SearchFilter.grade, [grades[1]]);
+          await vm.setShowActiveFilters(true);
           await vm.search('الصلاة');
           await tester.pumpAndSettle();
           final row = find.byKey(const ValueKey('active-filters-row'));

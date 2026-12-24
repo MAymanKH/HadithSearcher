@@ -148,7 +148,7 @@ void main() {
 
       final searchVm = SearchViewModel();
       await searchVm.init();
-      await searchVm.setShowActiveFilters(false);
+      await searchVm.setShowActiveFilters(true);
       searchVm.setSearchWay(SearchWay.exactMatch);
       searchVm.setSearchRange(SearchRange.qudsi);
       searchVm.setSpecialist(true);
@@ -267,7 +267,7 @@ void main() {
       expect(restoredSource?['name'], 'صحيح البخاري');
 
       // Verify saved filters
-      expect(freshSearchVm.showActiveFilters, isFalse);
+      expect(freshSearchVm.showActiveFilters, isTrue);
       expect(freshSearchVm.searchWay, SearchWay.exactMatch);
       expect(freshSearchVm.searchRange, SearchRange.qudsi);
       expect(freshSearchVm.specialist, isTrue);

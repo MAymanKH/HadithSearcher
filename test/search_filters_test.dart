@@ -154,18 +154,19 @@ void main() {
       final vm = SearchViewModel();
       addTearDown(vm.dispose);
       await vm.init();
-      await vm.setShowActiveFilters(false);
+      expect(vm.showActiveFilters, isFalse);
+      await vm.setShowActiveFilters(true);
       await vm.setSaveAdvancedSettings(false);
       final restarted = SearchViewModel();
       addTearDown(restarted.dispose);
       await restarted.init();
-      expect(restarted.showActiveFilters, isFalse);
+      expect(restarted.showActiveFilters, isTrue);
       expect(restarted.saveAdvancedSettings, isFalse);
-      await restarted.setShowActiveFilters(true);
+      await restarted.setShowActiveFilters(false);
       final restored = SearchViewModel();
       addTearDown(restored.dispose);
       await restored.init();
-      expect(restored.showActiveFilters, isTrue);
+      expect(restored.showActiveFilters, isFalse);
     },
   );
 

@@ -127,7 +127,7 @@ class SearchViewModel extends ChangeNotifier {
   final _filters = <SearchFilter, List<SearchOption>>{};
   final _exclusions = <SearchFilter, List<SearchOption>>{};
   bool _specialist = false;
-  bool _showActiveFilters = true;
+  bool _showActiveFilters = false;
   bool get showActiveFilters => _showActiveFilters;
 
   Future<void> setShowActiveFilters(bool value) async {
@@ -376,7 +376,7 @@ class SearchViewModel extends ChangeNotifier {
 
   void _restoreAdvancedPrefs(SharedPreferences prefs) {
     _resetFilters();
-    _showActiveFilters = prefs.getBool('showActiveFilters') ?? true;
+    _showActiveFilters = prefs.getBool('showActiveFilters') ?? false;
     _saveAdvancedSettings = prefs.getBool('advancedSaveCheckbox') ?? true;
     if (!_saveAdvancedSettings) return;
 

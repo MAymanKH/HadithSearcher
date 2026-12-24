@@ -355,6 +355,9 @@ void main() {
     await tester.tap(find.text('إخفاء المعلومات الإضافية'));
     await tester.pumpAndSettle();
     expect(find.textContaining('التصنيف الموضوعي:'), findsNothing);
+    await tester.tap(find.byTooltip('إظهار عوامل التصفية النشطة'));
+    await tester.pumpAndSettle();
+    expect(preferences.getBool('showActiveFilters'), isTrue);
     await tester.tap(find.byTooltip('إخفاء عوامل التصفية النشطة'));
     await tester.pumpAndSettle();
     expect(preferences.getBool('showActiveFilters'), isFalse);
