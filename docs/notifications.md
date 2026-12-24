@@ -51,9 +51,7 @@ Malformed individual entries are skipped without affecting the rest of the feed.
 
 ## Publishing workflow
 
-1. Download the current `notifications.json` from `https://hadith-searcher-notifications.pages.dev/notifications.json` (or keep a local copy).
-2. Open [`tools/notification_composer.html`](../tools/notification_composer.html) directly in a browser. No build step or server is needed.
-3. Click **Import JSON** (or **Paste JSON**) to load the existing feed so new IDs stay unique.
-4. Add or edit entries. The composer fills in the next unused ID, sets `published_at` to now, and defaults `expires_at` to seven days later.
-5. Click **Export notifications.json** to download the formatted file.
-6. Publish `notifications.json` to `hadith-searcher-notifications.pages.dev` with `Content-Type: application/json`. Keep `Cache-Control` short (for example `public, max-age=300`) so clients see updates promptly while still benefiting from `ETag` revalidation.
+1. Open [`tools/notification_composer.html`](../tools/notification_composer.html) directly in a browser. No build step or server is needed. It automatically fetches the live `notifications.json` from `https://hadith-searcher-notifications.pages.dev/notifications.json` so existing entries are loaded and new IDs stay unique (or use **Import JSON** / **Paste JSON** when offline).
+2. Add or edit entries. The composer fills in the next unused ID, sets `published_at` to now, and defaults `expires_at` to seven days later.
+3. Click **Copy JSON** or **Export notifications.json** to grab the full formatted feed.
+4. Publish `notifications.json` to `hadith-searcher-notifications.pages.dev` with `Content-Type: application/json`. Keep `Cache-Control` short (for example `public, max-age=300`) so clients see updates promptly while still benefiting from `ETag` revalidation.

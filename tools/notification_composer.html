@@ -281,6 +281,7 @@
       <p>Static JSON feed editor for <code>https://hadith-searcher-notifications.pages.dev/notifications.json</code></p>
     </div>
     <div class="toolbar">
+      <button type="button" id="fetchLiveBtn">Fetch live feed</button>
       <label class="file-label">
         Import JSON
         <input type="file" id="importFile" accept=".json,application/json">
@@ -383,14 +384,17 @@
 
       <div class="panel-header" style="margin-top: 6px;">
         <h2>JSON preview</h2>
+        <button type="button" id="copyPreviewBtn">Copy JSON</button>
       </div>
       <pre id="jsonPreview"></pre>
     </section>
   </main>
 
   <script>
+    const LIVE_FEED_URL = 'https://hadith-searcher-notifications.pages.dev/notifications.json';
     let notifications = [];
     let editingIndex = -1;
+    let hasLocalChanges = false;
 
     const $ = (id) => document.getElementById(id);
     const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -574,12 +578,14 @@
         ...(item.expires_at ? { expires_at: toIsoWithOffset(toLocalInputValue(expires)) } : {}),
       };
       notifications.unshift(copy);
+      hasLocalChanges = true;
       showStatus(`Duplicated as #${copy.id}.`);
       resetForm();
     };
 
     window.deleteItem = function (idx) {
       const removed = notifications.splice(idx, 1)[0];
+      hasLocalChanges = true;
       if (editingIndex === idx) {
         resetForm();
       } else {
@@ -638,7 +644,7 @@
       return entry;
     }
 
-    function parseImportedFeed(rawText) {
+    function parseImportedFeed(rawText, sourceLabel = 'Imported') {
       const parsed = JSON.parse(rawText);
       const list = Array.isArray(parsed) ? parsed : parsed?.notifications;
       if (!Array.isArray(list)) {
@@ -657,9 +663,70 @@
         imported.push(item);
       }
       notifications = imported;
+      hasLocalChanges = false;
       const skippedNote = skipped > 0 ? ` Skipped ${skipped} invalid or duplicate entr${skipped === 1 ? 'y' : 'ies'}.` : '';
-      showStatus(`Imported ${notifications.length} notification(s).${skippedNote}`, skipped > 0 ? 'warn' : '');
+      showStatus(`${sourceLabel} ${notifications.length} notification(s).${skippedNote}`, skipped > 0 ? 'warn' : '');
       resetForm();
+    }
+
+    async function fetchLiveFeed({ confirmOverwrite = false } = {}) {
+      if (confirmOverwrite && hasLocalChanges && !confirm('Replace your current changes with the live hosted feed?')) {
+        return;
+      }
+      const btn = $('fetchLiveBtn');
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Fetching...';
+      try {
+        const response = await fetch(LIVE_FEED_URL, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        parseImportedFeed(await response.text(), 'Loaded live feed:');
+      } catch (err) {
+        showStatus(`Could not fetch live feed (${err.message}). You can still import or paste JSON manually.`, 'warn');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    }
+
+    async function copyOutputJson(triggerBtn) {
+      const text = buildOutputJson();
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      if (!copied) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          copied = false;
+        }
+        document.body.removeChild(area);
+      }
+      if (copied) {
+        showStatus('Copied full notifications JSON to clipboard.');
+        if (triggerBtn) {
+          const prev = triggerBtn.textContent;
+          triggerBtn.textContent = 'Copied!';
+          setTimeout(() => { triggerBtn.textContent = prev; }, 1500);
+        }
+      } else {
+        showStatus('Could not copy automatically. Copy from the JSON preview.', 'warn');
+      }
     }
 
     $('notifForm').addEventListener('submit', (e) => {
@@ -736,6 +803,7 @@
         notifications.unshift(entry);
         showStatus(`Added notification #${entry.id}.`);
       }
+      hasLocalChanges = true;
       resetForm();
     });
 
@@ -743,6 +811,7 @@
     $('actionSelect').addEventListener('change', syncActionState);
     $('newBtn').addEventListener('click', () => { clearStatus(); resetForm(); });
     $('nowBtn').addEventListener('click', setDefaultTimestamps);
+    $('fetchLiveBtn').addEventListener('click', () => fetchLiveFeed({ confirmOverwrite: true }));
 
     $('importFile').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
@@ -773,14 +842,8 @@
       }
     });
 
-    $('copyBtn').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(buildOutputJson());
-        showStatus('Copied notifications JSON to clipboard.');
-      } catch {
-        showStatus('Could not copy automatically. Copy from the JSON preview.', 'warn');
-      }
-    });
+    $('copyBtn').addEventListener('click', () => copyOutputJson($('copyBtn')));
+    $('copyPreviewBtn').addEventListener('click', () => copyOutputJson($('copyPreviewBtn')));
 
     $('exportBtn').addEventListener('click', () => {
       const blob = new Blob([buildOutputJson()], { type: 'application/json;charset=utf-8' });
@@ -797,11 +860,13 @@
       if (notifications.length === 0) return;
       if (!confirm('Remove all notifications from this workspace?')) return;
       notifications = [];
+      hasLocalChanges = true;
       resetForm();
       showStatus('Cleared all notifications.');
     });
 
     resetForm();
+    fetchLiveFeed();
   </script>
 </body>
 </html>
