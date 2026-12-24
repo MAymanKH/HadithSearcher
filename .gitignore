@@ -74,3 +74,6 @@ doc/api/
 # Local UI experiments and their test entry points
 /tool/*_lab/
 /test/*_lab_test.dart
+
+# Local notification feed exports
+notifications.json
