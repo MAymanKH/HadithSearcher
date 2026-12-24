@@ -159,23 +159,37 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
         ),
         actionsPadding: const EdgeInsetsDirectional.only(end: 10),
         actions: [
-          if (vm.activeFilters.isNotEmpty)
-            IconButton(
-              tooltip: vm.showActiveFilters
-                  ? context.l10n.hideActiveFilters
-                  : context.l10n.showActiveFilters,
-              onPressed: () => vm.setShowActiveFilters(!vm.showActiveFilters),
-              icon: Badge(
-                label: Text('${vm.activeFilters.length}'),
-                backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-                textColor: Theme.of(context).colorScheme.onSurface,
-                child: Icon(
-                  vm.showActiveFilters
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                ),
-              ),
-            ),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: vm.activeFilters.isNotEmpty
+                ? IconButton(
+                    key: const ValueKey('active-filters-toggle'),
+                    tooltip: vm.showActiveFilters
+                        ? context.l10n.hideActiveFilters
+                        : context.l10n.showActiveFilters,
+                    onPressed: () =>
+                        vm.setShowActiveFilters(!vm.showActiveFilters),
+                    icon: Badge(
+                      label: Text('${vm.activeFilters.length}'),
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainer,
+                      textColor: Theme.of(context).colorScheme.onSurface,
+                      child: Icon(
+                        vm.showActiveFilters
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(
+                    key: ValueKey('active-filters-toggle-empty'),
+                  ),
+          ),
           TextButton.icon(
             onPressed: () async {
               final vm = context.read<SearchViewModel>();

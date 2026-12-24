@@ -643,6 +643,15 @@ void main() {
     expect(find.byType(Badge), findsNothing);
     final vm = tester.element(find.byType(SearchView)).read<SearchViewModel>();
     vm.setSelectedOptions(SearchFilter.grade, [grades[1]]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final toggleFinder = find.byKey(const ValueKey('active-filters-toggle'));
+    final fadeIn = tester.widget<FadeTransition>(
+      find
+          .ancestor(of: toggleFinder, matching: find.byType(FadeTransition))
+          .first,
+    );
+    expect(fadeIn.opacity.value, inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
     final activeFilters = List<String>.of(vm.activeFilters);
     final transition = find.byKey(const ValueKey('active-filters-transition'));
@@ -650,7 +659,11 @@ void main() {
     expect(find.byType(Chip), findsNothing);
     expect(find.text('مسح'), findsNothing);
     final actions = tester.widget<AppBar>(find.byType(AppBar)).actions!;
-    expect((actions.first as IconButton).tooltip, 'إظهار عوامل التصفية النشطة');
+    expect(actions.first, isA<AnimatedSwitcher>());
+    expect(
+      tester.widget<IconButton>(toggleFinder).tooltip,
+      'إظهار عوامل التصفية النشطة',
+    );
     expect(actions.last, isA<TextButton>());
     expect(find.byTooltip('البحث المتقدم'), findsNothing);
     final filtersButton = tester.getRect(
