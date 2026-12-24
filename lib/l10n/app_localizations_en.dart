@@ -364,6 +364,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueAction => 'Continue';
 
   @override
+  String get unsavedChangesTitle => 'Unsaved changes';
+
+  @override
+  String get unsavedChangesMessage => 'Save your changes before leaving?';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get discardChanges => 'Leave without saving';
+
+  @override
+  String get save => 'Save';
+
+  @override
   String get privacyPolicy => 'Privacy policy';
 
   @override

@@ -360,6 +360,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get continueAction => 'متابعة';
 
   @override
+  String get unsavedChangesTitle => 'تغييرات غير محفوظة';
+
+  @override
+  String get unsavedChangesMessage => 'هل تريد حفظ تغييراتك قبل المغادرة؟';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get discardChanges => 'المغادرة دون حفظ';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
   String get privacyPolicy => 'سياسة الخصوصية';
 
   @override

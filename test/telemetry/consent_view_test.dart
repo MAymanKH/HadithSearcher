@@ -130,4 +130,104 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
   });
+
+  testWidgets(
+    'privacy settings back button warns on unsaved changes with cancel, save, and leave without saving',
+    (tester) async {
+      Future<
+        ({
+          TelemetryService service,
+          FakeBackend backend,
+          GlobalKey<NavigatorState> navigator,
+        })
+      >
+      openSettingsConsent() async {
+        SharedPreferences.setMockInitialValues({
+          TelemetryService.consentKey: const TelemetryConsent(
+            decided: true,
+            diagnostics: true,
+          ).encode(),
+        });
+        final backend = FakeBackend();
+        final service = TelemetryService(
+          preferences: await SharedPreferences.getInstance(),
+          backend: backend,
+        );
+        addTearDown(service.dispose);
+        final navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: service,
+            child: MaterialApp(
+              navigatorKey: navigator,
+              home: const Scaffold(body: Text('Settings')),
+            ),
+          ),
+        );
+        navigator.currentState!.push<void>(
+          MaterialPageRoute(builder: (_) => const TelemetryConsentView()),
+        );
+        await tester.pumpAndSettle();
+        return (service: service, backend: backend, navigator: navigator);
+      }
+
+      // Cancel keeps the user on the page with unsaved changes intact.
+      var setup = await openSettingsConsent();
+      await tester.tap(find.byKey(const Key('analytics-consent')));
+      await tester.pump();
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byKey(const Key('unsaved-consent-cancel')), findsOneWidget);
+      expect(find.byKey(const Key('unsaved-consent-discard')), findsOneWidget);
+      expect(find.byKey(const Key('unsaved-consent-save')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('unsaved-consent-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(TelemetryConsentView), findsOneWidget);
+      expect(
+        tester
+            .widget<CheckboxListTile>(find.byKey(const Key('analytics-consent')))
+            .value,
+        true,
+      );
+      expect(setup.service.consent.analytics, false);
+
+      // Toggling back to original values pops without showing a dialog.
+      await tester.tap(find.byKey(const Key('analytics-consent')));
+      await tester.pump();
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Settings'), findsOneWidget);
+
+      // Leave without saving discards changes and pops back to Settings.
+      setup = await openSettingsConsent();
+      await tester.tap(find.byKey(const Key('diagnostics-consent')));
+      await tester.pump();
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.byKey(const Key('unsaved-consent-discard')));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      expect(setup.service.consent.diagnostics, true);
+      expect(setup.backend.transitions, isEmpty);
+
+      // Save persists changes and pops back to Settings.
+      setup = await openSettingsConsent();
+      await tester.tap(find.byKey(const Key('analytics-consent')));
+      await tester.pump();
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.byKey(const Key('unsaved-consent-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      expect(setup.service.consent.diagnostics, true);
+      expect(setup.service.consent.analytics, true);
+      expect(setup.backend.analytics, true);
+    },
+  );
 }
