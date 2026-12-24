@@ -82,6 +82,15 @@ class _SettingsViewState extends State<SettingsView> {
           _settingsTile(
             context,
             SwitchListTile(
+              title: Text(l10n.automaticUpdateChecks),
+              value: vm.settings.automaticUpdateChecks,
+              onChanged: vm.setAutomaticUpdateChecks,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _settingsTile(
+            context,
+            SwitchListTile(
               key: const Key('settings-notifications-toggle'),
               title: Text(l10n.notifications),
               value: vm.settings.notificationsEnabled,
@@ -101,15 +110,6 @@ class _SettingsViewState extends State<SettingsView> {
                   builder: (_) => const NotificationHistoryView(),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _settingsTile(
-            context,
-            SwitchListTile(
-              title: Text(l10n.automaticUpdateChecks),
-              value: vm.settings.automaticUpdateChecks,
-              onChanged: vm.setAutomaticUpdateChecks,
             ),
           ),
           const SizedBox(height: 12),

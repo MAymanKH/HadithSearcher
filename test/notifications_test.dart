@@ -382,7 +382,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('Settings shows Notifications and Notification History above Automatic update checks; archive stays accessible when disabled', (
+    testWidgets('Settings shows Automatic update checks above Notifications and Notification History; archive stays accessible when disabled', (
       tester,
     ) async {
       final now = DateTime.now();
@@ -440,7 +440,7 @@ void main() {
       final historyTile = find.byKey(const Key('settings-notification-history'));
       final updatesToggle = find.text('التحقق التلقائي من التحديثات');
 
-      await tester.scrollUntilVisible(updatesToggle, 200);
+      await tester.scrollUntilVisible(historyTile, 200);
       await tester.pumpAndSettle();
 
       expect(sectionHeading, findsOneWidget);
@@ -449,18 +449,18 @@ void main() {
       expect(updatesToggle, findsOneWidget);
       expect(find.byType(Divider), findsNothing);
 
-      // Verify ordering: heading -> Notifications -> Notification History -> Automatic update checks.
+      // Verify ordering: heading -> Automatic update checks -> Notifications -> Notification History.
       expect(
         tester.getTopLeft(sectionHeading).dy,
+        lessThan(tester.getTopLeft(updatesToggle).dy),
+      );
+      expect(
+        tester.getTopLeft(updatesToggle).dy,
         lessThan(tester.getTopLeft(notifToggle).dy),
       );
       expect(
         tester.getTopLeft(notifToggle).dy,
         lessThan(tester.getTopLeft(historyTile).dy),
-      );
-      expect(
-        tester.getTopLeft(historyTile).dy,
-        lessThan(tester.getTopLeft(updatesToggle).dy),
       );
 
       // Disable notifications.
