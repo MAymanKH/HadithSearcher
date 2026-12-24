@@ -105,6 +105,9 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> setShowSearchHistory(bool enabled) async {
     if (!await _settingsService.updateShowSearchHistory(enabled)) return;
     _settings = _settings.copyWith(showSearchHistory: enabled);
+    TelemetryService.event('search_history_preference_changed', {
+      'enabled': enabled,
+    });
     notifyListeners();
   }
 

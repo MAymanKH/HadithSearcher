@@ -13,6 +13,7 @@ import '../services/api_service.dart';
 import '../services/filter_catalog_service.dart';
 import '../services/database_service.dart';
 import '../services/favourite_details_service.dart';
+import '../services/telemetry/telemetry_service.dart';
 
 /// ViewModel for hadith search functionality.
 class SearchViewModel extends ChangeNotifier {
@@ -265,13 +266,20 @@ class SearchViewModel extends ChangeNotifier {
 
   Future<void> removeSearchHistoryItem(String query) async {
     if (!_searchHistory.remove(query)) return;
+    TelemetryService.event('search_history_item_removed', {
+      'remaining_count': _searchHistory.length,
+    });
     notifyListeners();
     await _saveSearchHistory();
   }
 
   Future<void> clearSearchHistory() async {
     if (_searchHistory.isEmpty) return;
+    final clearedCount = _searchHistory.length;
     _searchHistory = [];
+    TelemetryService.event('search_history_cleared', {
+      'cleared_count': clearedCount,
+    });
     notifyListeners();
     await _saveSearchHistory();
   }
@@ -292,17 +300,21 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   Future<void> _drainSearchHistorySaves() async {
-    final prefs = _preferences ??= await SharedPreferences.getInstance();
-    while (_searchHistoryDirty) {
-      _searchHistoryDirty = false;
-      final snapshot = List<String>.of(_searchHistory);
-      if (snapshot.isEmpty) {
-        if (prefs.containsKey(_searchHistoryKey)) {
-          await prefs.remove(_searchHistoryKey);
+    try {
+      final prefs = _preferences ??= await SharedPreferences.getInstance();
+      while (_searchHistoryDirty) {
+        _searchHistoryDirty = false;
+        final snapshot = List<String>.of(_searchHistory);
+        if (snapshot.isEmpty) {
+          if (prefs.containsKey(_searchHistoryKey)) {
+            await prefs.remove(_searchHistoryKey);
+          }
+        } else {
+          await prefs.setStringList(_searchHistoryKey, snapshot);
         }
-      } else {
-        await prefs.setStringList(_searchHistoryKey, snapshot);
       }
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'search.saveHistory');
     }
   }
 
@@ -329,16 +341,21 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   void _restoreSearchHistory(SharedPreferences prefs) {
-    final saved = prefs.getStringList(_searchHistoryKey) ?? const [];
-    final seen = <String>{};
-    final restored = <String>[];
-    for (final raw in saved) {
-      final item = raw.trim();
-      if (item.isEmpty || !seen.add(item)) continue;
-      restored.add(item);
-      if (restored.length == maxSearchHistory) break;
+    try {
+      final saved = prefs.getStringList(_searchHistoryKey) ?? const [];
+      final seen = <String>{};
+      final restored = <String>[];
+      for (final raw in saved) {
+        final item = raw.trim();
+        if (item.isEmpty || !seen.add(item)) continue;
+        restored.add(item);
+        if (restored.length == maxSearchHistory) break;
+      }
+      _searchHistory = restored;
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'search.loadHistory');
+      _searchHistory = [];
     }
-    _searchHistory = restored;
   }
 
   Future<void> _migrateSearchMethodDefault(SharedPreferences prefs) async {

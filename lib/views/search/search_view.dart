@@ -13,6 +13,7 @@ import '../../widgets/app_input_button.dart';
 import '../../models/search_params.dart';
 import '../../models/search_option.dart';
 import '../../services/shared_text_service.dart';
+import '../../services/telemetry/telemetry_service.dart';
 import '../../widgets/search_option_picker.dart';
 import '../../viewmodels/search_viewmodel.dart';
 import '../../viewmodels/settings_viewmodel.dart';
@@ -408,6 +409,14 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
                           final query = history[index];
                           return InkWell(
                             onTap: () {
+                              TelemetryService.event(
+                                'search_history_selected',
+                                {
+                                  'position': index,
+                                  'filtered': filterQuery.trim().isNotEmpty,
+                                  'history_count': vm.searchHistory.length,
+                                },
+                              );
                               _textController.value = TextEditingValue(
                                 text: query,
                                 selection: TextSelection.collapsed(

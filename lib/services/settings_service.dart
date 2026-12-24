@@ -104,8 +104,18 @@ class SettingsService {
   Future<bool> updateAutomaticUpdateChecks(bool enabled) async =>
       (await prefs).setBool(_automaticUpdateChecksKey, enabled);
 
-  Future<bool> updateShowSearchHistory(bool enabled) async =>
-      (await prefs).setBool(_showSearchHistoryKey, enabled);
+  Future<bool> updateShowSearchHistory(bool enabled) async {
+    try {
+      return await (await prefs).setBool(_showSearchHistoryKey, enabled);
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'settings.updateShowSearchHistory',
+      );
+      return false;
+    }
+  }
 
   Future<bool> updateNotificationsEnabled(bool enabled) async {
     try {
