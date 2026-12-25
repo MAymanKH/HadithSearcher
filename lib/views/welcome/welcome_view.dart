@@ -111,14 +111,10 @@ class _WelcomeViewState extends State<WelcomeView> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              l.welcomeDescription,
-                              maxLines: 1,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 14, height: 1.5),
-                            ),
+                          Text(
+                            l.welcomeDescription,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 14, height: 1.5),
                           ),
                         ],
                       ),

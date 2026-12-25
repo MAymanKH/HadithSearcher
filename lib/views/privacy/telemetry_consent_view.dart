@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -45,10 +46,20 @@ class _TelemetryConsentViewState extends State<TelemetryConsentView> {
   }
 
   Future<void> _openPrivacyPolicy() async {
-    final opened = await launchUrl(
-      Uri.parse(privacyPolicyUrl),
-      mode: LaunchMode.externalApplication,
-    );
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(privacyPolicyUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } on PlatformException catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'privacy.open_policy',
+        details: {'platform_code': error.code},
+      );
+    }
     if (!opened && mounted) {
       showAppSnackBar(
         context,

@@ -41,32 +41,36 @@ class _BackToTopButtonState extends State<BackToTopButton> {
   void _scrollListener() {
     final offset = widget.scrollController.offset;
     final direction = widget.scrollController.position.userScrollDirection;
+    var nextShow = _showButton;
 
-    setState(() {
-      if (offset >= 800) {
-        if (direction == ScrollDirection.reverse) {
-          _upwardScrollDistance = 0;
-          _downwardScrollDistance += offset - _previousOffset;
-          if (_downwardScrollDistance >= _directionScrollThreshold) {
-            _showButton = false;
-          }
-        } else if (direction == ScrollDirection.forward) {
-          _downwardScrollDistance = 0;
-          final scrollDelta = _previousOffset - offset;
-          _upwardScrollDistance += scrollDelta;
-
-          if (_upwardScrollDistance >= _directionScrollThreshold) {
-            _showButton = true;
-          }
-        }
-      } else {
-        _showButton = false;
+    if (offset >= 800) {
+      if (direction == ScrollDirection.reverse) {
         _upwardScrollDistance = 0;
+        _downwardScrollDistance += offset - _previousOffset;
+        if (_downwardScrollDistance >= _directionScrollThreshold) {
+          nextShow = false;
+        }
+      } else if (direction == ScrollDirection.forward) {
         _downwardScrollDistance = 0;
-      }
+        final scrollDelta = _previousOffset - offset;
+        _upwardScrollDistance += scrollDelta;
 
-      _previousOffset = offset;
-    });
+        if (_upwardScrollDistance >= _directionScrollThreshold) {
+          nextShow = true;
+        }
+      }
+    } else {
+      nextShow = false;
+      _upwardScrollDistance = 0;
+      _downwardScrollDistance = 0;
+    }
+
+    _previousOffset = offset;
+    if (nextShow != _showButton) {
+      setState(() {
+        _showButton = nextShow;
+      });
+    }
   }
 
   void _scrollToTop() {
@@ -117,38 +121,42 @@ mixin ScrollToTopMixin<T extends StatefulWidget> on State<T> {
     final direction = position.userScrollDirection;
     if (position == _previousPosition && offset == _previousOffset) return;
 
-    setState(() {
-      if (position != _previousPosition) {
-        _previousPosition = position;
-        _previousOffset = offset;
-        _upwardScrollDistance = 0;
-        _downwardScrollDistance = 0;
-        showBackToTopButton = false;
-      }
-      if (offset >= 800) {
-        if (direction == ScrollDirection.reverse) {
-          _upwardScrollDistance = 0;
-          _downwardScrollDistance += offset - _previousOffset;
-          if (_downwardScrollDistance >= _directionScrollThreshold) {
-            showBackToTopButton = false;
-          }
-        } else if (direction == ScrollDirection.forward) {
-          _downwardScrollDistance = 0;
-          final scrollDelta = _previousOffset - offset;
-          _upwardScrollDistance += scrollDelta;
-
-          if (_upwardScrollDistance >= _directionScrollThreshold) {
-            showBackToTopButton = true;
-          }
-        }
-      } else {
-        showBackToTopButton = false;
-        _upwardScrollDistance = 0;
-        _downwardScrollDistance = 0;
-      }
-
+    var nextShow = showBackToTopButton;
+    if (position != _previousPosition) {
+      _previousPosition = position;
       _previousOffset = offset;
-    });
+      _upwardScrollDistance = 0;
+      _downwardScrollDistance = 0;
+      nextShow = false;
+    }
+    if (offset >= 800) {
+      if (direction == ScrollDirection.reverse) {
+        _upwardScrollDistance = 0;
+        _downwardScrollDistance += offset - _previousOffset;
+        if (_downwardScrollDistance >= _directionScrollThreshold) {
+          nextShow = false;
+        }
+      } else if (direction == ScrollDirection.forward) {
+        _downwardScrollDistance = 0;
+        final scrollDelta = _previousOffset - offset;
+        _upwardScrollDistance += scrollDelta;
+
+        if (_upwardScrollDistance >= _directionScrollThreshold) {
+          nextShow = true;
+        }
+      }
+    } else {
+      nextShow = false;
+      _upwardScrollDistance = 0;
+      _downwardScrollDistance = 0;
+    }
+
+    _previousOffset = offset;
+    if (nextShow != showBackToTopButton) {
+      setState(() {
+        showBackToTopButton = nextShow;
+      });
+    }
   }
 
   void scrollToTop() {
@@ -160,6 +168,7 @@ mixin ScrollToTopMixin<T extends StatefulWidget> on State<T> {
   }
 
   void hideBackToTopButton() {
+    if (!showBackToTopButton) return;
     setState(() {
       showBackToTopButton = false;
     });

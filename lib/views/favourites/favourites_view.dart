@@ -96,7 +96,7 @@ class _FavouritesViewState extends State<FavouritesView> with ScrollToTopMixin {
   }
 
   Widget _buildFavouritesList(FavouritesViewModel vm) {
-    return ListView.builder(
+    final list = ListView.builder(
       key: const PageStorageKey<String>('saved-hadiths'),
       controller: scrollController,
       itemCount: vm.favourites.length,
@@ -123,7 +123,10 @@ class _FavouritesViewState extends State<FavouritesView> with ScrollToTopMixin {
           onGetSharh: () => _getSharh(vm, favourite.hadithId),
         );
       },
-    ).animate().fade(duration: 200.ms);
+    );
+    return MediaQuery.disableAnimationsOf(context)
+        ? list
+        : list.animate().fade(duration: 200.ms);
   }
 
   Future<void> _getSharh(FavouritesViewModel vm, String hadithId) async {

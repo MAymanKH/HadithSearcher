@@ -15,8 +15,35 @@ import '../../widgets/app_logo.dart';
 import '../../widgets/app_snack_bar.dart';
 import '../../widgets/update_prompt.dart';
 
-class AboutView extends StatelessWidget {
+class AboutView extends StatefulWidget {
   const AboutView({super.key});
+
+  @override
+  State<AboutView> createState() => _AboutViewState();
+}
+
+class _AboutViewState extends State<AboutView> {
+  late final TapGestureRecognizer _dorarRecognizer;
+  late final TapGestureRecognizer _apiRecognizer;
+
+  @override
+  void initState() {
+    super.initState();
+    _dorarRecognizer = TapGestureRecognizer()
+      ..onTap = () => _launchUrl(context, Uri.parse('https://dorar.net/'));
+    _apiRecognizer = TapGestureRecognizer()
+      ..onTap = () => _launchUrl(
+        context,
+        Uri.parse('https://github.com/MAymanKH/dorar-hadith-api'),
+      );
+  }
+
+  @override
+  void dispose() {
+    _dorarRecognizer.dispose();
+    _apiRecognizer.dispose();
+    super.dispose();
+  }
 
   Future<void> _launchUrl(BuildContext context, Uri url) async {
     final details = <String, Object>{
@@ -116,19 +143,13 @@ class AboutView extends StatelessWidget {
             TextSpan(
               text: 'dorar.net',
               style: TextStyle(color: linkColor),
-              recognizer: TapGestureRecognizer()
-                ..onTap = () =>
-                    _launchUrl(context, Uri.parse('https://dorar.net/')),
+              recognizer: _dorarRecognizer,
             ),
             TextSpan(text: context.l10n.usingApi),
             TextSpan(
               text: 'Dorar Hadith API',
               style: TextStyle(color: linkColor),
-              recognizer: TapGestureRecognizer()
-                ..onTap = () => _launchUrl(
-                  context,
-                  Uri.parse('https://github.com/MAymanKH/dorar-hadith-api'),
-                ),
+              recognizer: _apiRecognizer,
             ),
             const TextSpan(text: '.'),
           ],
@@ -139,41 +160,47 @@ class AboutView extends StatelessWidget {
 
   Widget _buildActionButtons(BuildContext context) {
     final updateService = context.watch<UpdateService>();
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _ActionIconButton(
-          icon: Icons.share_rounded,
-          label: context.l10n.share,
-          onTap: () async {
-            await SharePlus.instance.share(ShareParams(text: appShareUrl));
-          },
-        ),
-        const SizedBox(width: 24),
-        _ActionIconButton(
-          icon: Icons.code_rounded,
-          label: context.l10n.code,
-          onTap: () => _launchUrl(
-            context,
-            Uri.parse('https://github.com/MAymanKH/HadithSearcher'),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 24,
+        runSpacing: 16,
+        children: [
+          _ActionIconButton(
+            icon: Icons.share_rounded,
+            label: context.l10n.share,
+            onTap: () async {
+              try {
+                await SharePlus.instance.share(ShareParams(text: appShareUrl));
+              } catch (error, stack) {
+                TelemetryService.report(error, stack, 'about.share');
+              }
+            },
           ),
-        ),
-        const SizedBox(width: 24),
-        _ActionIconButton(
-          icon: Icons.attach_money_rounded,
-          label: context.l10n.support,
-          onTap: () =>
-              _launchUrl(context, Uri.parse('https://ko-fi.com/MAymanKH')),
-        ),
-        const SizedBox(width: 24),
-        _ActionIconButton(
-          icon: Icons.system_update_rounded,
-          label: context.l10n.update,
-          onTap: updateService.isChecking
-              ? null
-              : () => checkForUpdates(context),
-        ),
-      ],
+          _ActionIconButton(
+            icon: Icons.code_rounded,
+            label: context.l10n.code,
+            onTap: () => _launchUrl(
+              context,
+              Uri.parse('https://github.com/MAymanKH/HadithSearcher'),
+            ),
+          ),
+          _ActionIconButton(
+            icon: Icons.attach_money_rounded,
+            label: context.l10n.support,
+            onTap: () =>
+                _launchUrl(context, Uri.parse('https://ko-fi.com/MAymanKH')),
+          ),
+          _ActionIconButton(
+            icon: Icons.system_update_rounded,
+            label: context.l10n.update,
+            onTap: updateService.isChecking
+                ? null
+                : () => checkForUpdates(context),
+          ),
+        ],
+      ),
     );
   }
 
@@ -229,11 +256,14 @@ class AboutView extends StatelessWidget {
           ),
           child: Text(context.l10n.licenses),
         ),
-        GestureDetector(
-          onTap: () => _launchUrl(context, Uri.parse(privacyPolicyUrl)),
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.linkColor(context),
+          ),
+          onPressed: () => _launchUrl(context, Uri.parse(privacyPolicyUrl)),
           child: Text(
             context.l10n.privacyPolicy,
-            style: TextStyle(color: AppTheme.linkColor(context), fontSize: 16),
+            style: const TextStyle(fontSize: 16),
           ),
         ),
       ],

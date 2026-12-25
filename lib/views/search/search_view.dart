@@ -583,7 +583,7 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
             .localizedActiveFilters(context.l10n)
             .map(
               (label) => Padding(
-                padding: const EdgeInsets.only(left: 10),
+                padding: const EdgeInsetsDirectional.only(start: 10),
                 child: Chip(label: Text(label)),
               ),
             ),
@@ -870,50 +870,52 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
       );
     }
 
+    final resultsList = ListView.builder(
+      key: PageStorageKey<String>('search-results-${vm.resultRevision}'),
+      controller: scrollController,
+      itemCount: vm.results.length + (vm.isLoadingMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == vm.results.length) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: AppLoadingIndicator(padding: EdgeInsets.zero),
+            ),
+          );
+        }
+
+        final hadith = vm.results[index];
+        return HadithCard(
+          key: PageStorageKey<String>('search-hadith-${hadith.id}'),
+          hadith: hadith,
+          margin: index == 0
+              ? const EdgeInsets.fromLTRB(10, 0, 10, 10)
+              : const EdgeInsets.all(10),
+          isFavourite: vm.isFavourite(hadith.id),
+          onFavouriteToggle: () async {
+            final error = await vm.toggleFavourite(hadith);
+            if (error != null && context.mounted) {
+              showAppSnackBar(
+                context,
+                SnackBar(
+                  content: Text(localizedError(error, context.l10n)),
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        );
+      },
+    );
+
     return Expanded(
       child: Column(
         children: [
           Expanded(
-            child: ListView.builder(
-              key: PageStorageKey<String>(
-                'search-results-${vm.resultRevision}',
-              ),
-              controller: scrollController,
-              itemCount: vm.results.length + (vm.isLoadingMore ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == vm.results.length) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: AppLoadingIndicator(padding: EdgeInsets.zero),
-                    ),
-                  );
-                }
-
-                final hadith = vm.results[index];
-                return HadithCard(
-                  key: PageStorageKey<String>('search-hadith-${hadith.id}'),
-                  hadith: hadith,
-                  margin: index == 0
-                      ? const EdgeInsets.fromLTRB(10, 0, 10, 10)
-                      : const EdgeInsets.all(10),
-                  isFavourite: vm.isFavourite(hadith.id),
-                  onFavouriteToggle: () async {
-                    final error = await vm.toggleFavourite(hadith);
-                    if (error != null && context.mounted) {
-                      showAppSnackBar(
-                        context,
-                        SnackBar(
-                          content: Text(localizedError(error, context.l10n)),
-                          duration: const Duration(seconds: 2),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  },
-                );
-              },
-            ).animate().fade(duration: 200.ms),
+            child: MediaQuery.disableAnimationsOf(context)
+                ? resultsList
+                : resultsList.animate().fade(duration: 200.ms),
           ),
         ],
       ),

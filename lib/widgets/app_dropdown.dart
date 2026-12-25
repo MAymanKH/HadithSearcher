@@ -71,7 +71,10 @@ class AppDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selected = items.firstWhere((item) => item.value == value);
+    final selected = items.firstWhere(
+      (item) => item.value == value,
+      orElse: () => items.first,
+    );
     final theme = Theme.of(context);
     const arrowIconSize = 24.0;
     final arrowSlotWidth =

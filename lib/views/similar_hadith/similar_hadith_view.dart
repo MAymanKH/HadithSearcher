@@ -66,23 +66,28 @@ class _SimilarHadithViewState extends State<SimilarHadithView>
 
   Widget _buildEmptyState(SimilarHadithViewModel vm) {
     if (vm.errorMessage == 'noSimilar') {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.content_paste_off_rounded,
-            size: 100,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 20),
-          Text(
-            context.l10n.noSimilar,
-            style: TextStyle(
-              fontSize: 20,
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.content_paste_off_rounded,
+              size: 100,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+            Text(
+              context.l10n.noSimilar,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -105,9 +110,10 @@ class _SimilarHadithViewState extends State<SimilarHadithView>
         description = context.l10n.tryAgain;
       }
 
-      return Padding(
+      return SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -159,7 +165,7 @@ class _SimilarHadithViewState extends State<SimilarHadithView>
   }
 
   Widget _buildResults(SimilarHadithViewModel vm) {
-    return ListView.builder(
+    final list = ListView.builder(
       controller: scrollController,
       itemCount: vm.results.length,
       itemBuilder: (context, index) {
@@ -182,6 +188,9 @@ class _SimilarHadithViewState extends State<SimilarHadithView>
           },
         );
       },
-    ).animate().fade(duration: 200.ms);
+    );
+    return MediaQuery.disableAnimationsOf(context)
+        ? list
+        : list.animate().fade(duration: 200.ms);
   }
 }

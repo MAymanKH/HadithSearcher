@@ -357,6 +357,7 @@ String _normalize(String text) => text
     .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '')
     .replaceAll(RegExp('[أإآ]'), 'ا')
     .replaceAll('ى', 'ي')
+    .replaceAll('ة', 'ه')
     .toLowerCase();
 
 class _IndexedOption {
