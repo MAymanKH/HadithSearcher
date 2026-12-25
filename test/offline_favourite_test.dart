@@ -372,4 +372,58 @@ void main() {
       );
     },
   );
+
+  test(
+    'corrupt favourite details JSON does not hide favourites and saveDetails syncs hasAlternate',
+    () async {
+      final rawDb = await db.database;
+      await rawDb.insert('favourites', {
+        'hadithid': 'corrupt-json',
+        'hadithtext': 'نص',
+        'hadithinfo': 'citation',
+        'details': '{not-valid-json',
+        'origins': '[]',
+      });
+      final all = await db.getFavourites();
+      final corrupt = all.firstWhere((item) => item.hadithId == 'corrupt-json');
+      expect(corrupt.details, isNull);
+      expect(corrupt.origins, isNull);
+
+      await db.saveDetails(
+        const Hadith(
+          id: 'corrupt-json',
+          text: 'نص',
+          rawi: '',
+          mohdith: '',
+          book: '',
+          numberOrPage: '',
+          grade: '',
+          hasAlternateHadithSahih: true,
+        ),
+      );
+      final updated = (await db.getFavourite('corrupt-json'))!;
+      expect(updated.hasAlternate, isTrue);
+      await db.removeFavourite('corrupt-json');
+    },
+  );
+
+  test(
+    'non-favourite book lookups do not pollute source_details database',
+    () async {
+      await http.runWithClient(
+        () async {
+          final book = await FavouriteDetailsService().getBookDetails(
+            'browse-only',
+          );
+          expect(book.isSuccess, isTrue);
+        },
+        () => MockClient(
+          (_) async => response({
+            'data': {'name': 'كتاب للتصفح', 'author': 'مؤلف'},
+          }),
+        ),
+      );
+      expect(await db.getSourceDetails('book', 'browse-only'), isNull);
+    },
+  );
 }

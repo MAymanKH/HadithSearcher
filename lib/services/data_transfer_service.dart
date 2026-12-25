@@ -229,7 +229,9 @@ class DataTransferService {
       throw const FormatException('Unrecognized backup app identifier');
     }
     final schemaVersion = decoded['schemaVersion'];
-    if (schemaVersion is! int || schemaVersion < 1) {
+    if (schemaVersion is! int ||
+        schemaVersion < 1 ||
+        schemaVersion > currentSchemaVersion) {
       throw const FormatException('Invalid schema version');
     }
     final rawData = decoded['data'];
@@ -268,10 +270,7 @@ class DataTransferService {
         savedHadiths = _parseFavourites(rawFavs);
         final rawSources = raw['sourceDetails'];
         if (rawSources is List) {
-          sourceDetails = rawSources
-              .whereType<Map<String, dynamic>>()
-              .map((entry) => Map<String, Object?>.of(entry))
-              .toList();
+          sourceDetails = _parseSourceDetails(rawSources);
         }
       } else if (raw is List) {
         savedHadiths = _parseFavourites(raw);
@@ -324,16 +323,32 @@ class DataTransferService {
     final applied = <DataCategory>{};
 
     if (categories.contains(DataCategory.settings) && backup.settings != null) {
-      final saved = await settingsViewModel.applySettings(backup.settings!);
+      final wasNotificationsEnabled =
+          settingsViewModel.settings.notificationsEnabled;
+      var importedSettings = backup.settings!;
+      if (importedSettings.notificationsEnabled &&
+          notificationService != null) {
+        final granted =
+            await notificationService.hasPermission() ||
+            await notificationService.requestPermission();
+        if (!granted) {
+          importedSettings = importedSettings.copyWith(
+            notificationsEnabled: false,
+          );
+        }
+      }
+      final saved = await settingsViewModel.applySettings(importedSettings);
       if (!saved) {
         throw StateError('Failed to save imported settings');
       }
       if (notificationService != null) {
         try {
           await notificationService.configure(
-            enabled: backup.settings!.notificationsEnabled,
-            language: backup.settings!.language,
-            resetBaseline: false,
+            enabled: importedSettings.notificationsEnabled,
+            language: importedSettings.language,
+            resetBaseline:
+                !wasNotificationsEnabled &&
+                importedSettings.notificationsEnabled,
           );
         } catch (_) {
           // Best-effort sync with native notification scheduler.
@@ -429,6 +444,37 @@ class DataTransferService {
           origins: origins,
         ),
       );
+    }
+    return result;
+  }
+
+  static List<Map<String, Object?>> _parseSourceDetails(
+    List<Object?> rawSources,
+  ) {
+    final result = <Map<String, Object?>>[];
+    for (final entry in rawSources) {
+      if (entry is! Map<String, dynamic>) continue;
+      final kind = entry['kind'];
+      final sourceId = entry['sourceId'];
+      final details = entry['details'];
+      if ((kind != 'book' && kind != 'scholar') ||
+          sourceId is! String ||
+          sourceId.trim().isEmpty ||
+          details is! Map<String, dynamic>) {
+        continue;
+      }
+      try {
+        final normalized = kind == 'book'
+            ? BookDetails.fromJson(details).toJson()
+            : ScholarDetails.fromJson(details).toJson();
+        result.add({
+          'kind': kind,
+          'sourceId': sourceId,
+          'details': normalized,
+        });
+      } catch (_) {
+        continue;
+      }
     }
     return result;
   }

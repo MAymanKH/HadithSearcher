@@ -12,21 +12,39 @@ class FavouriteDetailsService {
 
   Future<void> _queue = Future.value();
   final _saving = <String, Future<void>>{};
+  final _resave = <String, Hadith>{};
   final _details = <String, Future<ApiResult<Hadith>>>{};
   final _origins = <String, Future<ApiResult<HadithOrigins>>>{};
+  final _books = <String, Future<ApiResult<BookDetails>>>{};
+  final _scholars = <String, Future<ApiResult<ScholarDetails>>>{};
 
-  Future<void> saveOffline(Hadith hadith) => _saving.putIfAbsent(hadith.id, () {
+  Future<void> saveOffline(Hadith hadith) {
+    final active = _saving[hadith.id];
+    if (active != null) {
+      _resave[hadith.id] = hadith;
+      return active;
+    }
+    var aborted = false;
     final work = _queue.then((_) async {
       try {
-        if (!await DatabaseService().isFavourite(hadith.id)) return;
+        if (!await DatabaseService().isFavourite(hadith.id)) {
+          aborted = true;
+          return;
+        }
         final details = await getDetails(hadith.id);
         final full = details.data ?? hadith;
-        if (!await DatabaseService().isFavourite(hadith.id)) return;
+        if (!await DatabaseService().isFavourite(hadith.id)) {
+          aborted = true;
+          return;
+        }
         await Future.wait([
           if (_hasSourceId(full.bookId ?? hadith.bookId))
-            getBookDetails((full.bookId ?? hadith.bookId)!.trim()),
+            getBookDetails((full.bookId ?? hadith.bookId)!.trim(), persist: true),
           if (_hasSourceId(full.mohdithId ?? hadith.mohdithId))
-            getScholarDetails((full.mohdithId ?? hadith.mohdithId)!.trim()),
+            getScholarDetails(
+              (full.mohdithId ?? hadith.mohdithId)!.trim(),
+              persist: true,
+            ),
         ]);
         if (full.hasUsulHadith) await getOrigins(full.id);
         final sharhId = full.sharhId ?? hadith.sharhId;
@@ -42,38 +60,58 @@ class FavouriteDetailsService {
       }
     });
     _queue = work;
-    return work.whenComplete(() {
-      _saving.remove(hadith.id);
+    late final Future<void> tracked;
+    tracked = work.whenComplete(() {
+      if (identical(_saving[hadith.id], tracked)) _saving.remove(hadith.id);
+      final retry = _resave.remove(hadith.id);
+      if (aborted && retry != null) {
+        DatabaseService().isFavourite(retry.id).then((saved) {
+          if (saved) saveOffline(retry);
+        });
+      }
     });
-  });
+    _saving[hadith.id] = tracked;
+    return tracked;
+  }
 
   bool _hasSourceId(String? id) =>
       id != null && id.trim().isNotEmpty && id.trim() != '0';
 
-  Future<ApiResult<BookDetails>> getBookDetails(String id) => _sourceDetails(
+  Future<ApiResult<BookDetails>> getBookDetails(
+    String id, {
+    bool persist = false,
+  }) => _sourceDetails(
+    _books,
     'book',
     id,
     BookDetails.fromJson,
     () => ApiService().getBookDetails(id),
     (book) => book.toJson(),
+    persist: persist,
   );
 
-  Future<ApiResult<ScholarDetails>> getScholarDetails(String id) =>
-      _sourceDetails(
-        'scholar',
-        id,
-        ScholarDetails.fromJson,
-        () => ApiService().getScholarDetails(id),
-        (scholar) => scholar.toJson(),
-      );
+  Future<ApiResult<ScholarDetails>> getScholarDetails(
+    String id, {
+    bool persist = false,
+  }) => _sourceDetails(
+    _scholars,
+    'scholar',
+    id,
+    ScholarDetails.fromJson,
+    () => ApiService().getScholarDetails(id),
+    (scholar) => scholar.toJson(),
+    persist: persist,
+  );
 
   Future<ApiResult<T>> _sourceDetails<T extends Object>(
+    Map<String, Future<ApiResult<T>>> inFlight,
     String kind,
     String id,
     T Function(Map<String, dynamic>) parse,
     Future<ApiResult<T>> Function() load,
-    Map<String, dynamic> Function(T) serialize,
-  ) async {
+    Map<String, dynamic> Function(T) serialize, {
+    required bool persist,
+  }) async {
     try {
       final saved = await DatabaseService().getSourceDetails(kind, id);
       if (saved != null) return ApiResult.success(parse(saved));
@@ -81,8 +119,13 @@ class FavouriteDetailsService {
       TelemetryService.report(error, stack, 'favourites.readSourceDetails');
       // Reading source information still works if local storage is unavailable.
     }
-    final result = await load();
-    if (result.isSuccess) {
+    final result = await inFlight.putIfAbsent(
+      id,
+      () => load().whenComplete(() {
+        inFlight.remove(id);
+      }),
+    );
+    if (result.isSuccess && persist) {
       try {
         await DatabaseService().saveSourceDetails(
           kind,

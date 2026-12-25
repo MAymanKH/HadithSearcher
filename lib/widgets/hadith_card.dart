@@ -18,6 +18,7 @@ import 'hadith_reading_sheet.dart';
 /// Displays a hadith with actions (sharh, similar, share, favourite).
 class HadithCard extends StatelessWidget {
   static final _sharhInFlight = <String>{};
+  static final _favouriteInFlight = <String>{};
   final EdgeInsetsGeometry margin;
   final Hadith hadith;
   final bool isFavourite;
@@ -89,29 +90,38 @@ class HadithCard extends StatelessWidget {
   }
 
   Future<void> _toggleFavourite(BuildContext context) async {
-    FavouriteHadith? removed;
-    if (isFavourite) {
-      removed = await DatabaseService().getFavourite(hadith.id);
+    if (!_favouriteInFlight.add(hadith.id)) return;
+    try {
+      FavouriteHadith? removed;
+      if (isFavourite) {
+        removed = await DatabaseService().getFavourite(hadith.id);
+        if (!context.mounted) return;
+      }
+      await onFavouriteToggle();
       if (!context.mounted) return;
-    }
-    await onFavouriteToggle();
-    if (!context.mounted) return;
-    final isNowFavourite = await DatabaseService().isFavourite(hadith.id);
-    if (!context.mounted) return;
-    if (!isFavourite && isNowFavourite) {
-      showFavouriteAdded(context);
-    } else if (removed != null && !isNowFavourite) {
-      showFavouriteUndo(context, removed);
+      final isNowFavourite = await DatabaseService().isFavourite(hadith.id);
+      if (!context.mounted) return;
+      if (!isFavourite && isNowFavourite) {
+        showFavouriteAdded(context);
+      } else if (removed != null && !isNowFavourite) {
+        showFavouriteUndo(context, removed);
+      }
+    } finally {
+      _favouriteInFlight.remove(hadith.id);
     }
   }
 
   Future<void> _share(BuildContext context) async {
     TelemetryService.event('share_opened', {'hadith_id': hadith.id});
-    await SharePlus.instance.share(
-      ShareParams(
-        text:
-            '${hadith.citation.cardText(hadith.text, context.l10n)}\n\nHadith Searcher:\n$appShareUrl',
-      ),
-    );
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text:
+              '${hadith.citation.cardText(hadith.text, context.l10n)}\n\nHadith Searcher:\n$appShareUrl',
+        ),
+      );
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'hadith.share');
+    }
   }
 }

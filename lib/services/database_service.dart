@@ -18,11 +18,13 @@ class DatabaseService extends ChangeNotifier {
 
   /// Get database instance, initializing if needed.
   Future<Database> get database async {
+    final existing = _db;
+    if (existing != null) return existing;
+    final pending = _opening ??= _initDb();
     try {
-      _db ??= await (_opening ??= _initDb());
-      return _db!;
+      return _db ??= await pending;
     } finally {
-      _opening = null;
+      if (identical(_opening, pending)) _opening = null;
     }
   }
 
@@ -197,14 +199,19 @@ class DatabaseService extends ChangeNotifier {
   }
 
   Future<FavouriteHadith?> getFavourite(String hadithId) async {
-    final db = await database;
-    final rows = await db.query(
-      'favourites',
-      where: 'hadithid = ?',
-      whereArgs: [hadithId],
-      limit: 1,
-    );
-    return rows.isEmpty ? null : FavouriteHadith.fromDatabase(rows.first);
+    try {
+      final db = await database;
+      final rows = await db.query(
+        'favourites',
+        where: 'hadithid = ?',
+        whereArgs: [hadithId],
+        limit: 1,
+      );
+      return rows.isEmpty ? null : FavouriteHadith.fromDatabase(rows.first);
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'database.getFavourite');
+      return null;
+    }
   }
 
   Future<bool> restoreFavourite(FavouriteHadith favourite) async {
@@ -246,7 +253,10 @@ class DatabaseService extends ChangeNotifier {
     final db = await database;
     final changed = await db.update(
       'favourites',
-      {'details': jsonEncode(hadith.toJson())},
+      {
+        'details': jsonEncode(hadith.toJson()),
+        if (hadith.hasAlternateHadithSahih) 'hasalternate': 1,
+      },
       where: 'hadithid = ?',
       whereArgs: [hadith.id],
     );
@@ -287,15 +297,21 @@ class DatabaseService extends ChangeNotifier {
   Future<List<Map<String, Object?>>> getAllSourceDetails() async {
     final db = await database;
     final rows = await db.query('source_details');
-    return rows
-        .map(
-          (row) => <String, Object?>{
-            'kind': row['kind'] as String,
-            'sourceId': row['source_id'] as String,
-            'details': jsonDecode(row['details'] as String),
-          },
-        )
-        .toList();
+    final result = <Map<String, Object?>>[];
+    for (final row in rows) {
+      try {
+        final decoded = jsonDecode(row['details'] as String);
+        if (decoded is! Map<String, dynamic>) continue;
+        result.add(<String, Object?>{
+          'kind': row['kind'] as String,
+          'sourceId': row['source_id'] as String,
+          'details': decoded,
+        });
+      } catch (_) {
+        continue;
+      }
+    }
+    return result;
   }
 
   /// Import favourites and optional cached source details atomically.
@@ -323,7 +339,7 @@ class DatabaseService extends ChangeNotifier {
         };
         final existing = await txn.query(
           'favourites',
-          columns: ['id'],
+          columns: ['sharhid', 'explanation', 'details', 'origins', 'hasalternate'],
           where: 'hadithid = ?',
           whereArgs: [favourite.hadithId],
           limit: 1,
@@ -331,9 +347,20 @@ class DatabaseService extends ChangeNotifier {
         if (existing.isEmpty) {
           await txn.insert('favourites', values);
         } else {
+          final current = existing.single;
           await txn.update(
             'favourites',
-            values,
+            {
+              ...values,
+              'sharhid': values['sharhid'] ?? current['sharhid'],
+              'explanation': values['explanation'] ?? current['explanation'],
+              'details': values['details'] ?? current['details'],
+              'origins': values['origins'] ?? current['origins'],
+              'hasalternate':
+                  favourite.hasAlternate || current['hasalternate'] == 1
+                  ? 1
+                  : 0,
+            },
             where: 'hadithid = ?',
             whereArgs: [favourite.hadithId],
           );
@@ -367,7 +394,7 @@ class FavouriteHadith {
   final String hadithInfo;
   final String? sharhId;
   final String? explanation;
-  final bool hasAlternate;
+  final bool _hasAlternate;
   final Hadith? details;
   final HadithOrigins? origins;
 
@@ -378,10 +405,13 @@ class FavouriteHadith {
     required this.hadithInfo,
     this.sharhId,
     this.explanation,
-    this.hasAlternate = false,
+    bool hasAlternate = false,
     this.details,
     this.origins,
-  });
+  }) : _hasAlternate = hasAlternate;
+
+  bool get hasAlternate =>
+      _hasAlternate || (details?.hasAlternateHadithSahih ?? false);
 
   bool get hasSimilarHadith => details?.hasSimilarHadith ?? false;
 
@@ -399,13 +429,22 @@ class FavouriteHadith {
       sharhId: row['sharhid'] as String?,
       explanation: row['explanation'] as String?,
       hasAlternate: row['hasalternate'] == 1,
-      details: row['details'] == null
-          ? null
-          : Hadith.fromJson(jsonDecode(row['details'] as String)),
-      origins: row['origins'] == null
-          ? null
-          : HadithOrigins.fromJson(jsonDecode(row['origins'] as String)),
+      details: _tryDecodeJson(row['details'], Hadith.fromJson),
+      origins: _tryDecodeJson(row['origins'], HadithOrigins.fromJson),
     );
+  }
+
+  static T? _tryDecodeJson<T>(
+    Object? raw,
+    T Function(Map<String, dynamic>) parse,
+  ) {
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? parse(decoded) : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Map<String, Object?> toDatabase() => {

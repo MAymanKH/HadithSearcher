@@ -76,9 +76,18 @@ bool _encodeAndWriteCatalogFile(
         '${input.endpoint}.${DateTime.now().microsecondsSinceEpoch}.tmp',
       ),
     );
-    tmp.writeAsStringSync(encoded, flush: true);
-    tmp.renameSync(target.path);
-    return true;
+    try {
+      tmp.writeAsStringSync(encoded, flush: true);
+      tmp.renameSync(target.path);
+      return true;
+    } on FileSystemException {
+      try {
+        if (tmp.existsSync()) tmp.deleteSync();
+      } on FileSystemException {
+        // Ignore cleanup failures.
+      }
+      return false;
+    }
   } on FileSystemException {
     return false;
   }

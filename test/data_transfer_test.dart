@@ -53,6 +53,8 @@ class _FakeFilePlatform implements DataTransferFilePlatform {
 
 class _FakeNotificationPlatform implements NotificationPlatform {
   final List<Map<String, Object?>> configureCalls = [];
+  bool permissionGranted = true;
+  int requestPermissionCalls = 0;
 
   @override
   Future<void> configure({
@@ -79,13 +81,16 @@ class _FakeNotificationPlatform implements NotificationPlatform {
   }) async => null;
 
   @override
-  Future<bool> hasPermission() async => true;
+  Future<bool> hasPermission() async => permissionGranted;
 
   @override
   Future<void> openNotificationSettings() async {}
 
   @override
-  Future<bool> requestPermission() async => true;
+  Future<bool> requestPermission() async {
+    requestPermissionCalls++;
+    return permissionGranted;
+  }
 
   @override
   void setActionHandler(void Function(NotificationTapAction action)? handler) {}
@@ -352,6 +357,149 @@ void main() {
         ),
         throwsFormatException,
       );
+      expect(
+        () => transfer.parseBackup(
+          jsonEncode({
+            'app': 'HadithSearcher',
+            'schemaVersion': 99,
+            'data': {'searchHistory': ['a']},
+          }),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('skips malformed sourceDetails and preserves existing offline details on import', () async {
+      final transfer = DataTransferService(
+        filePlatform: _FakeFilePlatform(),
+        database: db,
+      );
+      const richHadith = Hadith(
+        id: 'preserve-1',
+        text: 'نص',
+        rawi: 'راو',
+        mohdith: 'محدث',
+        book: 'كتاب',
+        numberOrPage: '1',
+        grade: 'صحيح',
+        explanation: 'شرح محلي',
+        hasAlternateHadithSahih: true,
+      );
+      await db.addFavourite(
+        hadithId: richHadith.id,
+        hadithText: richHadith.text,
+        hadithInfo: richHadith.formattedInfo,
+        hadith: richHadith,
+        hasAlternate: true,
+      );
+
+      final backup = transfer.parseBackup(
+        jsonEncode({
+          'app': 'HadithSearcher',
+          'schemaVersion': 1,
+          'data': {
+            'savedHadiths': {
+              'favourites': [
+                {
+                  'hadithId': 'preserve-1',
+                  'hadithText': 'نص',
+                  'hadithInfo': richHadith.formattedInfo,
+                },
+              ],
+              'sourceDetails': [
+                {
+                  'kind': 'book',
+                  'sourceId': 'bad',
+                  'details': {'name': 123},
+                },
+                {
+                  'kind': 'other',
+                  'sourceId': 'x',
+                  'details': {'name': 'ignored'},
+                },
+              ],
+            },
+          },
+        }),
+      );
+      expect(backup.sourceDetails, isEmpty);
+
+      final settingsVm = SettingsViewModel();
+      await settingsVm.loadSettings();
+      final searchVm = SearchViewModel();
+      await searchVm.init();
+      await transfer.applyBackup(
+        backup: backup,
+        categories: {DataCategory.savedHadiths},
+        settingsViewModel: settingsVm,
+        searchViewModel: searchVm,
+      );
+
+      final restored = (await db.getFavourite('preserve-1'))!;
+      expect(restored.explanation, 'شرح محلي');
+      expect(restored.details?.id, 'preserve-1');
+      expect(restored.hasAlternate, isTrue);
+      searchVm.dispose();
+    });
+
+    test('importing enabled notifications enforces OS permission and resets baseline', () async {
+      final transfer = DataTransferService(
+        filePlatform: _FakeFilePlatform(),
+        database: db,
+      );
+      final settingsVm = SettingsViewModel();
+      await settingsVm.loadSettings();
+      await settingsVm.setNotificationsEnabled(false);
+      final searchVm = SearchViewModel();
+      await searchVm.init();
+
+      final deniedPlatform = _FakeNotificationPlatform()
+        ..permissionGranted = false;
+      final deniedNotifications = NotificationService(
+        platform: deniedPlatform,
+        packageInfo: () async => _fakePackageInfo(),
+      );
+      final backup = transfer.parseBackup(
+        jsonEncode({
+          'app': 'HadithSearcher',
+          'schemaVersion': 1,
+          'data': {
+            'settings': const AppSettings(notificationsEnabled: true).toJson(),
+          },
+        }),
+      );
+
+      await transfer.applyBackup(
+        backup: backup,
+        categories: {DataCategory.settings},
+        settingsViewModel: settingsVm,
+        searchViewModel: searchVm,
+        notificationService: deniedNotifications,
+      );
+      expect(deniedPlatform.requestPermissionCalls, 1);
+      expect(settingsVm.settings.notificationsEnabled, isFalse);
+      expect(deniedPlatform.configureCalls.last['enabled'], isFalse);
+
+      final grantedPlatform = _FakeNotificationPlatform()
+        ..permissionGranted = true;
+      final grantedNotifications = NotificationService(
+        platform: grantedPlatform,
+        packageInfo: () async => _fakePackageInfo(),
+      );
+      await transfer.applyBackup(
+        backup: backup,
+        categories: {DataCategory.settings},
+        settingsViewModel: settingsVm,
+        searchViewModel: searchVm,
+        notificationService: grantedNotifications,
+      );
+      expect(settingsVm.settings.notificationsEnabled, isTrue);
+      expect(grantedPlatform.configureCalls.last['enabled'], isTrue);
+      expect(grantedPlatform.configureCalls.last['resetBaseline'], isTrue);
+
+      searchVm.dispose();
+      deniedNotifications.dispose();
+      grantedNotifications.dispose();
     });
   });
 
