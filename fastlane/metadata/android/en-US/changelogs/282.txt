@@ -1,0 +1,5 @@
+• Added notifications and notification history.
+• Added search history and suggestions.
+• Added data export and import.
+• Improved search interface and filters.
+• UI improvements and bug fixes.
