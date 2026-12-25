@@ -50,6 +50,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun guardedResult(result: MethodChannel.Result): MethodChannel.Result =
+        object : MethodChannel.Result {
+            override fun success(value: Any?) = replyOnUiThread { result.success(value) }
+            override fun error(code: String, message: String?, details: Any?) =
+                replyOnUiThread { result.error(code, message, details) }
+            override fun notImplemented() = replyOnUiThread { result.notImplemented() }
+        }
+
     private fun receiveNotificationIntent(intent: Intent?) {
         if (intent == null) return
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
@@ -162,19 +170,24 @@ class MainActivity : FlutterActivity() {
                             val buffer = java.io.ByteArrayOutputStream()
                             val chunk = ByteArray(8192)
                             var total = 0
+                            var bomChecked = false
                             var checkedJsonStart = false
                             while (true) {
                                 val read = input.read(chunk)
                                 if (read == -1) break
-                                if (!checkedJsonStart) {
-                                    var index = 0
-                                    if (total == 0 && read >= 3 &&
+                                var writeStart = 0
+                                if (!bomChecked) {
+                                    bomChecked = true
+                                    if (read >= 3 &&
                                         chunk[0] == 0xEF.toByte() &&
                                         chunk[1] == 0xBB.toByte() &&
                                         chunk[2] == 0xBF.toByte()
                                     ) {
-                                        index = 3
+                                        writeStart = 3
                                     }
+                                }
+                                if (!checkedJsonStart) {
+                                    var index = writeStart
                                     while (index < read && chunk[index].toInt().toChar().isWhitespace()) {
                                         index++
                                     }
@@ -185,11 +198,14 @@ class MainActivity : FlutterActivity() {
                                         checkedJsonStart = true
                                     }
                                 }
-                                total += read
+                                val written = read - writeStart
+                                total += written
                                 if (total > MAX_IMPORT_BYTES) {
                                     throw IllegalArgumentException("Backup file too large")
                                 }
-                                buffer.write(chunk, 0, read)
+                                if (written > 0) {
+                                    buffer.write(chunk, writeStart, written)
+                                }
                             }
                             buffer.toByteArray()
                         }
@@ -247,7 +263,7 @@ class MainActivity : FlutterActivity() {
             if (call.method == "supportedAbis") {
                 result.success(Build.SUPPORTED_ABIS.toList())
             } else if (call.method == "availableVersionCode") {
-                DistributionUpdates.availableVersionCode(this, result)
+                DistributionUpdates.availableVersionCode(this, guardedResult(result))
             } else {
                 result.notImplemented()
             }

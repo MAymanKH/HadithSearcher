@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="FlutterSharedPreferences.xml" />
-        <exclude domain="sharedpref" path="hadithsearcher_notifications.xml" />
-        <exclude domain="file" path="notifications_cache.json" />
-        <exclude domain="database" path="filter_catalogs" />
+        <include domain="database" path="hadithsearcher.db" />
+        <include domain="database" path="hadithsearcher.db-wal" />
+        <include domain="database" path="hadithsearcher.db-shm" />
+        <include domain="database" path="hadithsearcher.db-journal" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="FlutterSharedPreferences.xml" />
-        <exclude domain="sharedpref" path="hadithsearcher_notifications.xml" />
-        <exclude domain="file" path="notifications_cache.json" />
-        <exclude domain="database" path="filter_catalogs" />
+        <include domain="database" path="hadithsearcher.db" />
+        <include domain="database" path="hadithsearcher.db-wal" />
+        <include domain="database" path="hadithsearcher.db-shm" />
+        <include domain="database" path="hadithsearcher.db-journal" />
     </device-transfer>
 </data-extraction-rules>
