@@ -9,7 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 
 object DistributionUpdates {
     fun availableVersionCode(context: Context, result: MethodChannel.Result) {
-        AppUpdateManagerFactory.create(context).appUpdateInfo
+        AppUpdateManagerFactory.create(context.applicationContext).appUpdateInfo
             .addOnSuccessListener { info ->
                 result.success(if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
                     info.availableVersionCode()

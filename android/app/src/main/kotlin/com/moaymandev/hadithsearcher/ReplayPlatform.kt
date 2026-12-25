@@ -36,8 +36,11 @@ internal class ReplayPlatform(context: Context, messenger: BinaryMessenger) {
             when (call.method) {
                 "queuePath" -> result.success(File(directory, "uploads.db").path)
                 "clearQueue" -> worker.execute {
-                    if (!directory.exists() || directory.deleteRecursively()) result.success(null)
-                    else result.error("cache", "Could not clear replay queue", null)
+                    val cleared = !directory.exists() || directory.deleteRecursively()
+                    main.post {
+                        if (cleared) result.success(null)
+                        else result.error("cache", "Could not clear replay queue", null)
+                    }
                 }
                 "cancelUpload" -> {
                     upload?.cancel()

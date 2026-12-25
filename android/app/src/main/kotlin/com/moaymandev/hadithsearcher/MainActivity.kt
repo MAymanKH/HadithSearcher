@@ -19,9 +19,14 @@ import io.flutter.plugin.common.MethodChannel
 import io.sentry.Sentry
 import io.sentry.protocol.User
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private var updatesChannel: MethodChannel? = null
+    private var telemetryChannel: MethodChannel? = null
     private var sharedTextChannel: MethodChannel? = null
     private var pendingSharedText: Map<String, Any>? = null
     private var shareListenerReady = false
@@ -36,9 +41,18 @@ class MainActivity : FlutterActivity() {
     private val fileTransferExecutor = Executors.newSingleThreadExecutor()
     private var dataTransferChannel: MethodChannel? = null
     private var replayPlatform: ReplayPlatform? = null
+    @Volatile
+    private var engineAttached = false
+
+    private fun replyOnUiThread(block: () -> Unit) {
+        runOnUiThread {
+            if (engineAttached && !isDestroyed) block()
+        }
+    }
 
     private fun receiveNotificationIntent(intent: Intent?) {
         if (intent == null) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         val action = intent.getStringExtra(NotificationPoster.EXTRA_NOTIFICATION_ACTION) ?: return
         val id = if (intent.hasExtra(NotificationPoster.EXTRA_NOTIFICATION_ID)) {
             intent.getIntExtra(NotificationPoster.EXTRA_NOTIFICATION_ID, -1).takeIf { it > 0 }
@@ -68,7 +82,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun receiveSharedText(intent: Intent?) {
-        if (intent?.type != "text/plain") return
+        if (intent == null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (intent.type != "text/plain") return
         val extra = when (intent.action) {
             Intent.ACTION_SEND -> Intent.EXTRA_TEXT
             Intent.ACTION_PROCESS_TEXT -> Intent.EXTRA_PROCESS_TEXT
@@ -121,9 +136,9 @@ class MainActivity : FlutterActivity() {
                             out.write(content.toByteArray(Charsets.UTF_8))
                             out.flush()
                         }
-                        runOnUiThread { result.success(true) }
+                        replyOnUiThread { result.success(true) }
                     } catch (error: Throwable) {
-                        runOnUiThread {
+                        replyOnUiThread {
                             result.error("export_write_failed", error.javaClass.simpleName, null)
                         }
                     }
@@ -147,9 +162,29 @@ class MainActivity : FlutterActivity() {
                             val buffer = java.io.ByteArrayOutputStream()
                             val chunk = ByteArray(8192)
                             var total = 0
+                            var checkedJsonStart = false
                             while (true) {
                                 val read = input.read(chunk)
                                 if (read == -1) break
+                                if (!checkedJsonStart) {
+                                    var index = 0
+                                    if (total == 0 && read >= 3 &&
+                                        chunk[0] == 0xEF.toByte() &&
+                                        chunk[1] == 0xBB.toByte() &&
+                                        chunk[2] == 0xBF.toByte()
+                                    ) {
+                                        index = 3
+                                    }
+                                    while (index < read && chunk[index].toInt().toChar().isWhitespace()) {
+                                        index++
+                                    }
+                                    if (index < read) {
+                                        if (chunk[index] != '{'.code.toByte()) {
+                                            throw IllegalArgumentException("Not a JSON backup object")
+                                        }
+                                        checkedJsonStart = true
+                                    }
+                                }
                                 total += read
                                 if (total > MAX_IMPORT_BYTES) {
                                     throw IllegalArgumentException("Backup file too large")
@@ -158,10 +193,26 @@ class MainActivity : FlutterActivity() {
                             }
                             buffer.toByteArray()
                         }
-                        val text = bytes.toString(Charsets.UTF_8)
-                        runOnUiThread { result.success(text) }
+                        val decoder = Charsets.UTF_8.newDecoder()
+                            .onMalformedInput(CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        val text = decoder.decode(ByteBuffer.wrap(bytes)).toString()
+                        replyOnUiThread { result.success(text) }
+                    } catch (error: CharacterCodingException) {
+                        replyOnUiThread {
+                            result.error("invalid_backup_file", error.javaClass.simpleName, null)
+                        }
+                    } catch (error: IllegalArgumentException) {
+                        replyOnUiThread {
+                            val code = if (error.message == "Not a JSON backup object") {
+                                "invalid_backup_file"
+                            } else {
+                                "import_read_failed"
+                            }
+                            result.error(code, error.javaClass.simpleName, null)
+                        }
                     } catch (error: Throwable) {
-                        runOnUiThread {
+                        replyOnUiThread {
                             result.error("import_read_failed", error.javaClass.simpleName, null)
                         }
                     }
@@ -189,17 +240,18 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        engineAttached = true
         replayPlatform = ReplayPlatform(this, flutterEngine.dartExecutor.binaryMessenger)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/updates")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "supportedAbis") {
-                    result.success(Build.SUPPORTED_ABIS.toList())
-                } else if (call.method == "availableVersionCode") {
-                    DistributionUpdates.availableVersionCode(this, result)
-                } else {
-                    result.notImplemented()
-                }
+        updatesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/updates")
+        updatesChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "supportedAbis") {
+                result.success(Build.SUPPORTED_ABIS.toList())
+            } else if (call.method == "availableVersionCode") {
+                DistributionUpdates.availableVersionCode(this, result)
+            } else {
+                result.notImplemented()
             }
+        }
         sharedTextChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/shared_text")
         sharedTextChannel?.setMethodCallHandler { call, result ->
             if (call.method == "consumeSharedText") {
@@ -221,7 +273,7 @@ class MainActivity : FlutterActivity() {
                             Manifest.permission.POST_NOTIFICATIONS,
                         ) == PackageManager.PERMISSION_GRANTED
                     ) {
-                        result.success(true)
+                        result.success(NotificationPoster.hasNotificationPermission(this))
                     } else {
                         pendingPermissionResult?.success(false)
                         pendingPermissionResult = result
@@ -263,9 +315,9 @@ class MainActivity : FlutterActivity() {
                                 feedUrl = feedUrl,
                                 resetBaseline = resetBaseline,
                             )
-                            runOnUiThread { result.success(null) }
+                            replyOnUiThread { result.success(null) }
                         } catch (error: Throwable) {
-                            runOnUiThread {
+                            replyOnUiThread {
                                 result.error("notifications_configure", error.javaClass.simpleName, null)
                             }
                         }
@@ -281,9 +333,9 @@ class MainActivity : FlutterActivity() {
                                 force = force,
                                 deliverNotifications = true,
                             )
-                            runOnUiThread { result.success(null) }
+                            replyOnUiThread { result.success(null) }
                         } catch (error: Throwable) {
-                            runOnUiThread {
+                            replyOnUiThread {
                                 result.error("notifications_sync", error.javaClass.simpleName, null)
                             }
                         }
@@ -299,9 +351,9 @@ class MainActivity : FlutterActivity() {
                                 forceRefresh = forceRefresh,
                                 cacheOnly = cacheOnly,
                             )
-                            runOnUiThread { result.success(json) }
+                            replyOnUiThread { result.success(json) }
                         } catch (error: Throwable) {
-                            runOnUiThread {
+                            replyOnUiThread {
                                 result.error("notifications_history", error.javaClass.simpleName, null)
                             }
                         }
@@ -344,6 +396,10 @@ class MainActivity : FlutterActivity() {
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
+                        putExtra(
+                            Intent.EXTRA_MIME_TYPES,
+                            arrayOf("application/json", "text/plain", "application/octet-stream"),
+                        )
                     }
                     try {
                         @Suppress("DEPRECATION")
@@ -356,8 +412,8 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/telemetry")
-            .setMethodCallHandler { call, result ->
+        telemetryChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hadithsearcher/telemetry")
+        telemetryChannel?.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "configureDiagnosticsPrivacy" -> {
                         val installationId = call.argument<String>("installationId")
@@ -386,9 +442,13 @@ class MainActivity : FlutterActivity() {
                     }
                     "clearDiagnosticsCache" -> {
                         val cache = File(cacheDir, "sentry")
-                        val deleted = !cache.exists() || cache.deleteRecursively()
-                        if (deleted) result.success(null)
-                        else result.error("cache", "Could not clear diagnostics cache", null)
+                        fileTransferExecutor.execute {
+                            val deleted = !cache.exists() || cache.deleteRecursively()
+                            replyOnUiThread {
+                                if (deleted) result.success(null)
+                                else result.error("cache", "Could not clear diagnostics cache", null)
+                            }
+                        }
                     }
                     "analyticsDeviceContext" -> {
                         val token = call.argument<String>("projectToken").orEmpty()
@@ -413,13 +473,18 @@ class MainActivity : FlutterActivity() {
                             File(cacheDir, "posthog-disk-logs-queue"),
                             File(applicationInfo.dataDir, "app_app_posthog-disk-queue")
                         )
-                        val deleted = directories.map { !it.exists() || it.deleteRecursively() }.all { it }
                         val token = call.argument<String>("projectToken") ?: ""
-                        val identityCleared = if (token.isNotEmpty()) {
-                            getSharedPreferences("posthog-android-$token", MODE_PRIVATE).edit().clear().commit()
-                        } else true
-                        if (deleted && identityCleared) result.success(null)
-                        else result.error("cache", "Could not clear analytics cache", null)
+                        fileTransferExecutor.execute {
+                            val deleted = directories.map { !it.exists() || it.deleteRecursively() }.all { it }
+                            val identityCleared = if (token.isNotEmpty()) {
+                                applicationContext.getSharedPreferences("posthog-android-$token", MODE_PRIVATE)
+                                    .edit().clear().commit()
+                            } else true
+                            replyOnUiThread {
+                                if (deleted && identityCleared) result.success(null)
+                                else result.error("cache", "Could not clear analytics cache", null)
+                            }
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -427,13 +492,25 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        engineAttached = false
         replayPlatform?.close()
         replayPlatform = null
+        shareListenerReady = false
+        sharedTextChannel?.setMethodCallHandler(null)
+        sharedTextChannel = null
+        updatesChannel?.setMethodCallHandler(null)
+        updatesChannel = null
+        telemetryChannel?.setMethodCallHandler(null)
+        telemetryChannel = null
         notificationListenerReady = false
         notificationsChannel?.setMethodCallHandler(null)
         notificationsChannel = null
         dataTransferChannel?.setMethodCallHandler(null)
         dataTransferChannel = null
+        pendingPermissionResult = null
+        pendingSaveFileResult = null
+        pendingSaveFileContent = null
+        pendingPickFileResult = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

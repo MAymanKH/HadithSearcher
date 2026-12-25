@@ -68,7 +68,14 @@ class MethodChannelDataTransferFilePlatform
     if (!_isAndroid) {
       throw UnsupportedError('File import is only supported on Android');
     }
-    return channel.invokeMethod<String>('pickFile');
+    try {
+      return await channel.invokeMethod<String>('pickFile');
+    } on PlatformException catch (error) {
+      if (error.code == 'invalid_backup_file') {
+        throw const FormatException('Invalid backup file');
+      }
+      rethrow;
+    }
   }
 }
 
