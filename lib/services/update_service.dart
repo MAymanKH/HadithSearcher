@@ -62,9 +62,10 @@ class UpdateService extends ChangeNotifier {
   Future<List<AvailableUpdate>>? _inFlightCheck;
   bool _inFlightWasAutomatic = false;
   bool _lastCheckPerformedNetwork = false;
+  bool _manualCheckQueued = false;
 
   bool get isManualCheckInFlight =>
-      _inFlightCheck != null && !_inFlightWasAutomatic;
+      _manualCheckQueued || (_inFlightCheck != null && !_inFlightWasAutomatic);
 
   @override
   void dispose() {
@@ -95,21 +96,27 @@ class UpdateService extends ChangeNotifier {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   Future<List<AvailableUpdate>> check({bool automatic = false}) async {
-    while (_inFlightCheck != null) {
-      if (automatic || !_inFlightWasAutomatic) return [];
-      final prior = await _inFlightCheck!;
-      if (_lastCheckPerformedNetwork) return prior;
-    }
-    _inFlightWasAutomatic = automatic;
-    final future = _runCheck(automatic: automatic);
-    _inFlightCheck = future;
+    if (!automatic && _manualCheckQueued) return [];
+    if (!automatic) _manualCheckQueued = true;
     try {
-      return await future;
-    } finally {
-      if (identical(_inFlightCheck, future)) {
-        _inFlightCheck = null;
-        _inFlightWasAutomatic = false;
+      while (_inFlightCheck != null) {
+        if (automatic || !_inFlightWasAutomatic) return [];
+        final prior = await _inFlightCheck!;
+        if (_lastCheckPerformedNetwork) return prior;
       }
+      _inFlightWasAutomatic = automatic;
+      final future = _runCheck(automatic: automatic);
+      _inFlightCheck = future;
+      try {
+        return await future;
+      } finally {
+        if (identical(_inFlightCheck, future)) {
+          _inFlightCheck = null;
+          _inFlightWasAutomatic = false;
+        }
+      }
+    } finally {
+      if (!automatic) _manualCheckQueued = false;
     }
   }
 

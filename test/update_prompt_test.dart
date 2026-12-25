@@ -258,4 +258,46 @@ void main() {
       await manualFuture;
     },
   );
+
+  testWidgets(
+    'concurrent manual checks behind a disabled automatic check do not flash up-to-date',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'automaticUpdateChecks': false});
+      final completer = Completer<int?>();
+      var playCalls = 0;
+      final updates = service(
+        check: () {
+          playCalls++;
+          return completer.future;
+        },
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: updates,
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: const UpdatePrompt(child: Scaffold(body: UpdateCheckButton())),
+          ),
+        ),
+      );
+      final ctx = tester.element(find.byType(Scaffold));
+      await tester.pump();
+      final firstManual = checkForUpdates(ctx);
+      final secondManual = checkForUpdates(ctx);
+      await tester.pump();
+
+      expect(find.text('أنت تستخدم أحدث إصدار متاح.'), findsNothing);
+      expect(playCalls, 1);
+
+      completer.complete(14);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('لاحقاً'));
+      await tester.pumpAndSettle();
+      await Future.wait([firstManual, secondManual]);
+    },
+  );
 }

@@ -501,9 +501,8 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
   }
 
   Widget _buildAdvancedSearch(SearchViewModel vm) {
-    return Expanded(
-      child: SingleChildScrollView(
-        child: Column(
+    final content = SingleChildScrollView(
+      child: Column(
           children: [
             const SizedBox(height: 15),
             Text(
@@ -555,8 +554,12 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
             const SizedBox(height: 20),
           ],
         ),
-      ),
-    ).animate().fade(duration: 200.ms);
+    );
+    return Expanded(
+      child: MediaQuery.disableAnimationsOf(context)
+          ? content
+          : content.animate().fade(duration: 200.ms),
+    );
   }
 
   Future<void> _clearFilters(SearchViewModel vm) async {

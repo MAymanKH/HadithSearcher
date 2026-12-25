@@ -6,7 +6,9 @@ class HadithCategory {
 
   factory HadithCategory.fromJson(Map<String, dynamic> json) => HadithCategory(
     id: json['id']?.toString() ?? '',
-    name: json['name'] ?? '',
+    name: json['name'] is String
+        ? json['name'] as String
+        : (json['name']?.toString() ?? ''),
   );
 }
 
