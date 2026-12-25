@@ -405,10 +405,10 @@ class FavouriteHadith {
     required this.hadithInfo,
     this.sharhId,
     this.explanation,
-    bool hasAlternate = false,
+    this._hasAlternate = false,
     this.details,
     this.origins,
-  }) : _hasAlternate = hasAlternate;
+  });
 
   bool get hasAlternate =>
       _hasAlternate || (details?.hasAlternateHadithSahih ?? false);

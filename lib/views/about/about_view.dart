@@ -263,7 +263,7 @@ class _AboutViewState extends State<AboutView> {
           onPressed: () => _launchUrl(context, Uri.parse(privacyPolicyUrl)),
           child: Text(
             context.l10n.privacyPolicy,
-            style: const TextStyle(fontSize: 16),
+            style: TextStyle(color: AppTheme.linkColor(context), fontSize: 16),
           ),
         ),
       ],
