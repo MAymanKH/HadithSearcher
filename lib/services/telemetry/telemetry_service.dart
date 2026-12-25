@@ -149,7 +149,10 @@ class TelemetryService extends ChangeNotifier {
         throw StateError('Consent could not be saved');
       }
       _consent = next;
-      await _configure();
+      await _configure(
+        configureDiagnostics: diagnostics,
+        configureAnalytics: analytics,
+      );
       return _error == null;
     } catch (_) {
       _error = 'تعذر حفظ الاختيار أو تشغيل الخدمة. حاول مرة أخرى.';
@@ -160,14 +163,19 @@ class TelemetryService extends ChangeNotifier {
     }
   }
 
-  Future<void> _configure() async {
+  Future<void> _configure({
+    bool configureDiagnostics = true,
+    bool configureAnalytics = true,
+  }) async {
     // SDK failures must not prevent searching or returning to the app.
-    try {
-      await backend.setDiagnosticsEnabled(diagnosticsEnabled);
-    } catch (_) {
-      _error = 'تعذر تشغيل تقارير الأعطال حالياً.';
+    if (configureDiagnostics) {
+      try {
+        await backend.setDiagnosticsEnabled(diagnosticsEnabled);
+      } catch (_) {
+        _error = 'تعذر تشغيل تقارير الأعطال حالياً.';
+      }
     }
-    if (_needsAnalyticsRenewal) return;
+    if (!configureAnalytics || _needsAnalyticsRenewal) return;
     try {
       await backend.setAnalyticsEnabled(analyticsEnabled);
     } catch (_) {

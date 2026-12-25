@@ -47,14 +47,18 @@ class SdkTelemetryBackend implements TelemetryBackend, TelemetryReplayBackend {
       try {
         if (Sentry.isEnabled) {
           try {
-            await _native.invokeMethod<void>('prepareDiagnosticsShutdown');
+            if (defaultTargetPlatform == TargetPlatform.android) {
+              await _native.invokeMethod<void>('prepareDiagnosticsShutdown');
+            }
           } finally {
             await Sentry.close();
           }
         }
       } finally {
         try {
-          await _native.invokeMethod<void>('clearDiagnosticsCache');
+          if (defaultTargetPlatform == TargetPlatform.android) {
+            await _native.invokeMethod<void>('clearDiagnosticsCache');
+          }
         } finally {
           final preferences = await SharedPreferences.getInstance();
           if (!await preferences.remove(_installationIdKey)) {
@@ -98,10 +102,12 @@ class SdkTelemetryBackend implements TelemetryBackend, TelemetryReplayBackend {
         options.replay.sessionSampleRate = 0;
         options.replay.onErrorSampleRate = 0;
       });
-      await _native.invokeMethod<void>('configureDiagnosticsPrivacy', {
-        'installationId': diagnosticUserId,
-        'distribution': distribution,
-      });
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _native.invokeMethod<void>('configureDiagnosticsPrivacy', {
+          'installationId': diagnosticUserId,
+          'distribution': distribution,
+        });
+      }
       await Sentry.configureScope(
         (scope) => scope.setTag('distribution', distribution),
       );

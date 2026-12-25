@@ -50,8 +50,11 @@ class PostHogReplay {
   void flushQueued() => _wifiQueue?.flush();
 
   void _abortRequest() {
-    _activeAbort?.complete();
+    final abort = _activeAbort;
     _activeAbort = null;
+    if (abort != null && !abort.isCompleted) {
+      abort.complete();
+    }
   }
 
   static Uri endpoint(Uri host, String path) =>
@@ -61,7 +64,6 @@ class PostHogReplay {
     final expires = _configExpires;
     if (expires != null && now.isBefore(expires)) return;
     _sampleRate = null;
-    _configExpires = now.add(_configLifetime);
     final assetsHost = switch (host.host) {
       'eu.i.posthog.com' => 'eu-assets.i.posthog.com',
       'us.i.posthog.com' => 'us-assets.i.posthog.com',
@@ -74,6 +76,7 @@ class PostHogReplay {
         'array/${Uri.encodeComponent(token)}/config',
       ).replace(host: assetsHost),
     );
+    _configExpires = now.add(_configLifetime);
     if (response.statusCode != 200) return;
     final config = jsonDecode(response.body);
     if (config is! Map) return;
@@ -136,7 +139,7 @@ class PostHogReplay {
     }
   }
 
-  Future<String> _imageData(Uint8List png) async {
+  Future<({String mimeType, Uint8List bytes})> _imageBytes(Uint8List png) async {
     Uint8List? webp;
     try {
       webp = await _encodeWebp?.call(png);
@@ -144,9 +147,9 @@ class PostHogReplay {
       // The captured PNG is available if the platform encoder fails.
     }
     if (webp != null && webp.isNotEmpty && webp.length < png.length) {
-      return 'data:image/webp;base64,${base64Encode(webp)}';
+      return (mimeType: 'image/webp', bytes: webp);
     }
-    return 'data:image/png;base64,${base64Encode(png)}';
+    return (mimeType: 'image/png', bytes: png);
   }
 
   Future<void> capture({
@@ -184,64 +187,66 @@ class PostHogReplay {
           _lastSize != frame.size;
       final newImage = newViewport || !listEquals(_lastPng, frame.png);
       if (!newImage && tap == null) return;
-      final imageData = newImage ? await _imageData(frame.png) : null;
+      final image = newImage ? await _imageBytes(frame.png) : null;
       if (_closed) return;
       final timestamp = now.millisecondsSinceEpoch;
-      final body = await compute(_gzipReplay, [
-        {
-          'api_key': token,
-          'event': r'$snapshot',
-          'uuid': const Uuid().v7(),
-          'distinct_id': distinctId,
-          'timestamp': now.toUtc().toIso8601String(),
-          'properties': {
-            r'$session_id': sessionId,
-            r'$window_id': sessionId,
-            r'$snapshot_source': 'mobile',
-            r'$process_person_profile': false,
-            r'$snapshot_data': [
-              if (newViewport)
-                {
-                  'type': 4,
-                  'timestamp': timestamp,
-                  'data': {'href': screen, 'width': width, 'height': height},
-                },
-              if (imageData != null)
-                {
-                  'type': 2,
-                  'timestamp': timestamp,
-                  'data': {
-                    'wireframes': [
-                      {
-                        'id': 1,
-                        'type': 'screenshot',
-                        'x': 0,
-                        'y': 0,
-                        'width': width,
-                        'height': height,
-                        'base64': imageData,
-                      },
-                    ],
-                    'initialOffset': {'top': 0, 'left': 0},
+      final body = await compute(_gzipReplay, (
+        payload: [
+          {
+            'api_key': token,
+            'event': r'$snapshot',
+            'uuid': const Uuid().v7(),
+            'distinct_id': distinctId,
+            'timestamp': now.toUtc().toIso8601String(),
+            'properties': {
+              r'$session_id': sessionId,
+              r'$window_id': sessionId,
+              r'$snapshot_source': 'mobile',
+              r'$process_person_profile': false,
+              r'$snapshot_data': [
+                if (newViewport)
+                  {
+                    'type': 4,
+                    'timestamp': timestamp,
+                    'data': {'href': screen, 'width': width, 'height': height},
                   },
-                },
-              if (tap != null)
-                {
-                  'type': 3,
-                  'timestamp': timestamp,
-                  'data': {
-                    'id': 1,
-                    'source': 2,
+                if (image != null)
+                  {
                     'type': 2,
-                    'pointerType': 2,
-                    'x': tap.dx.round(),
-                    'y': tap.dy.round(),
+                    'timestamp': timestamp,
+                    'data': {
+                      'wireframes': [
+                        {
+                          'id': 1,
+                          'type': 'screenshot',
+                          'x': 0,
+                          'y': 0,
+                          'width': width,
+                          'height': height,
+                        },
+                      ],
+                      'initialOffset': {'top': 0, 'left': 0},
+                    },
                   },
-                },
-            ],
+                if (tap != null)
+                  {
+                    'type': 3,
+                    'timestamp': timestamp,
+                    'data': {
+                      'id': 1,
+                      'source': 2,
+                      'type': 2,
+                      'pointerType': 2,
+                      'x': tap.dx.round(),
+                      'y': tap.dy.round(),
+                    },
+                  },
+              ],
+            },
           },
-        },
-      ]);
+        ],
+        image: image,
+      ));
       if (_closed) return;
       final queue = _wifiQueue;
       final bool accepted;
@@ -269,5 +274,27 @@ class PostHogReplay {
   }
 }
 
-Uint8List _gzipReplay(List<Map<String, Object>> body) =>
-    Uint8List.fromList(gzip.encode(utf8.encode(jsonEncode(body))));
+Uint8List _gzipReplay(
+  ({
+    List<Map<String, Object>> payload,
+    ({String mimeType, Uint8List bytes})? image,
+  })
+  input,
+) {
+  final image = input.image;
+  if (image != null) {
+    final properties = input.payload.first['properties'] as Map<String, Object>;
+    final snapshots = properties[r'$snapshot_data'] as List<Object>;
+    for (final snapshot in snapshots) {
+      if (snapshot is Map && snapshot['type'] == 2) {
+        final data = snapshot['data'] as Map;
+        final wireframes = data['wireframes'] as List;
+        final wireframe = wireframes.first as Map;
+        wireframe['base64'] =
+            'data:${image.mimeType};base64,${base64Encode(image.bytes)}';
+        break;
+      }
+    }
+  }
+  return Uint8List.fromList(gzip.encode(utf8.encode(jsonEncode(input.payload))));
+}

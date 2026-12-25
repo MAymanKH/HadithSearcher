@@ -21,7 +21,8 @@ class SessionReplayView extends StatefulWidget {
   State<SessionReplayView> createState() => _SessionReplayViewState();
 }
 
-class _SessionReplayViewState extends State<SessionReplayView> {
+class _SessionReplayViewState extends State<SessionReplayView>
+    with WidgetsBindingObserver {
   final _boundaryKey = GlobalKey();
   Timer? _timer;
   Offset? _tap;
@@ -31,7 +32,13 @@ class _SessionReplayViewState extends State<SessionReplayView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.telemetry.addListener(_updateRecording);
+    _updateRecording();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
     _updateRecording();
   }
 
@@ -45,13 +52,18 @@ class _SessionReplayViewState extends State<SessionReplayView> {
   }
 
   void _updateRecording() {
-    if (widget.telemetry.replayEnabled) {
+    final active =
+        widget.telemetry.replayEnabled &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (active) {
       _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => _capture());
     } else {
       _timer?.cancel();
       _timer = null;
-      _tap = _pointerDown = null;
-      _pointer = null;
+      if (!widget.telemetry.replayEnabled) {
+        _tap = _pointerDown = null;
+        _pointer = null;
+      }
     }
   }
 
@@ -119,6 +131,7 @@ class _SessionReplayViewState extends State<SessionReplayView> {
   @override
   void dispose() {
     _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     widget.telemetry.removeListener(_updateRecording);
     super.dispose();
   }

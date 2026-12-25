@@ -59,4 +59,47 @@ void main() {
     expect(tapFrames.single['data']['x'], 12);
     expect(tapFrames.single['data']['y'], 30);
   });
+
+  test('retries config fetch after 30s instead of caching a network error for 5 minutes', () async {
+    var configAttempts = 0;
+    var uploads = 0;
+    final replay = PostHogReplay(
+      'phc_test',
+      Uri.parse('http://127.0.0.1'),
+      client: MockClient((request) async {
+        if (request.method == 'GET') {
+          configAttempts++;
+          if (configAttempts == 1) {
+            throw const SocketException('offline');
+          }
+          return http.Response('{"sessionRecording":true}', 200);
+        }
+        uploads++;
+        return http.Response('', 200);
+      }),
+    );
+    addTearDown(replay.close);
+
+    final png = Uint8List.fromList([1, 2, 3]);
+    final t0 = DateTime.utc(2026);
+    await replay.capture(
+      now: t0,
+      distinctId: 'test-device',
+      sessionId: '00000000-0000-7000-8000-000000000001',
+      screen: 'search',
+      captureFrame: () async => (size: const Size(360, 800), png: png),
+    );
+    expect(configAttempts, 1);
+    expect(uploads, 0);
+
+    await replay.capture(
+      now: t0.add(const Duration(seconds: 31)),
+      distinctId: 'test-device',
+      sessionId: '00000000-0000-7000-8000-000000000001',
+      screen: 'search',
+      captureFrame: () async => (size: const Size(360, 800), png: png),
+    );
+    expect(configAttempts, 2);
+    expect(uploads, 1);
+  });
 }

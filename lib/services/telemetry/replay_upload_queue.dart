@@ -7,7 +7,8 @@ class ReplayUploadQueue {
   static const _byteLimit = 32 * 1024 * 1024;
   static const _requestLimit = 1024;
   static const _retention = Duration(hours: 24);
-  static const _interval = Duration(seconds: 15);
+  static const _initialInterval = Duration(seconds: 15);
+  static const _maxInterval = Duration(minutes: 5);
 
   final Future<int?> Function(Uint8List) _upload;
   final Future<void> Function() _cancelUpload;
@@ -15,6 +16,7 @@ class ReplayUploadQueue {
   final Future<Database> _database;
   Future<void>? _flushing;
   Timer? _retry;
+  int _consecutiveFailures = 0;
   bool _enqueued = false;
   bool _closed = false;
 
@@ -119,6 +121,7 @@ class ReplayUploadQueue {
           _retryLater();
           return;
         }
+        _consecutiveFailures = 0;
         await db.delete('uploads', where: 'id = ?', whereArgs: [row['id']]);
       }
     } catch (_) {
@@ -129,8 +132,12 @@ class ReplayUploadQueue {
   }
 
   void _retryLater() {
-    if (_closed) return;
-    _retry = Timer(_interval, () {
+    if (_closed || _retry != null) return;
+    final shift = _consecutiveFailures.clamp(0, 5);
+    final delay = _initialInterval * (1 << shift);
+    final bounded = delay > _maxInterval ? _maxInterval : delay;
+    _consecutiveFailures = shift + 1;
+    _retry = Timer(bounded, () {
       _retry = null;
       unawaited(flush());
     });
