@@ -96,11 +96,11 @@ class _SimilarHadithViewState extends State<SimilarHadithView>
       String title;
       String description;
 
-      if (vm.errorMessage!.contains('خطأ بالإتصال')) {
+      if (vm.errorMessage!.contains('خطأ بالاتصال')) {
         icon = Icons.wifi_off_rounded;
         title = context.l10n.connectionError;
         description = context.l10n.connectionHelp;
-      } else if (vm.errorMessage!.contains('نفذ الوقت')) {
+      } else if (vm.errorMessage!.contains('نفد الوقت')) {
         icon = Icons.timer_off_rounded;
         title = context.l10n.timeout;
         description = context.l10n.timeoutHelp;

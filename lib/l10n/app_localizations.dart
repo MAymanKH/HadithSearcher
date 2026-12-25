@@ -320,12 +320,6 @@ abstract class AppLocalizations {
   /// **'No explanation available for this hadith'**
   String get noExplanation;
 
-  /// No description provided for @loadingExplanation.
-  ///
-  /// In en, this message translates to:
-  /// **'Finding the explanation...'**
-  String get loadingExplanation;
-
   /// No description provided for @connectionError.
   ///
   /// In en, this message translates to:
@@ -362,23 +356,11 @@ abstract class AppLocalizations {
   /// **'Check that your internet connection is stable and try again'**
   String get timeoutHelp;
 
-  /// No description provided for @explanationTimeout.
-  ///
-  /// In en, this message translates to:
-  /// **'Request timed out. Check that your internet connection is stable'**
-  String get explanationTimeout;
-
   /// No description provided for @unexpectedHelp.
   ///
   /// In en, this message translates to:
   /// **'Something went wrong. Try again'**
   String get unexpectedHelp;
-
-  /// No description provided for @noResultsHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Try different words or filters'**
-  String get noResultsHelp;
 
   /// No description provided for @arabicOnlySearchNotice.
   ///
@@ -391,12 +373,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The search server needs an update to support filter exclusions'**
   String get serverUpdateRequired;
-
-  /// No description provided for @serverUpdateHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Update the server or select fewer search options'**
-  String get serverUpdateHelp;
 
   /// No description provided for @favouriteAddFailed.
   ///
@@ -907,12 +883,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Later'**
   String get later;
-
-  /// No description provided for @updateNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Update now'**
-  String get updateNow;
 
   /// No description provided for @updateOpenFailed.
   ///

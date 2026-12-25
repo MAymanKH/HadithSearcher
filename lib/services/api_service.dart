@@ -350,9 +350,9 @@ enum ApiError {
   String get arabicTitle {
     switch (this) {
       case ApiError.noConnection:
-        return 'خطأ بالإتصال بالإنترنت';
+        return 'خطأ بالاتصال بالإنترنت';
       case ApiError.timeout:
-        return 'نفذ الوقت';
+        return 'نفد الوقت';
       case ApiError.notFound:
         return 'لا توجد نتائج';
       case ApiError.unsupportedFilters:
@@ -366,9 +366,9 @@ enum ApiError {
   String get arabicDescription {
     switch (this) {
       case ApiError.noConnection:
-        return 'تأكد من إتصالك بالإنترنت وأعد المحاولة';
+        return 'تأكد من اتصالك بالإنترنت وأعد المحاولة';
       case ApiError.timeout:
-        return 'تأكد من إتصالك بإنترنت مستقر وأعد المحاولة';
+        return 'تأكد من اتصالك بإنترنت مستقر وأعد المحاولة';
       case ApiError.notFound:
         return 'استخدم كلمات أو إعدادات أخرى';
       case ApiError.unsupportedFilters:

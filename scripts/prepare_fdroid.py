@@ -43,9 +43,13 @@ def main():
 
     for locale in ("en-US", "ar"):
         directory = LISTING / locale
-        for filename, limit in (("title.txt", 30), ("short_description.txt", 80),
-                                ("full_description.txt", 4000),
-                                (f"changelogs/{code}.txt", 500)):
+        checks = [
+            ("title.txt", 30),
+            ("short_description.txt", 80),
+            ("full_description.txt", 4000),
+            *((f"changelogs/{code + offset}.txt", 500) for offset in range(4)),
+        ]
+        for filename, limit in checks:
             text = (directory / filename).read_text().strip()
             if not text or len(text) > limit:
                 raise SystemExit(f"{locale}/{filename}: expected 1 to {limit} characters")

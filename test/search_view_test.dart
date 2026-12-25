@@ -858,13 +858,13 @@ void main() {
           await tester.tap(find.widgetWithText(ElevatedButton, 'بحث'));
           await tester.pumpAndSettle();
 
-          expect(find.text('خطأ بالإتصال بالإنترنت'), findsOneWidget);
+          expect(find.text('خطأ بالاتصال بالإنترنت'), findsOneWidget);
           expect(
             find.widgetWithText(ElevatedButton, 'أعد المحاولة'),
             findsOneWidget,
           );
           expect(
-            find.text('تأكد من إتصالك بالإنترنت وأعد المحاولة'),
+            find.text('تأكد من اتصالك بالإنترنت وأعد المحاولة'),
             findsNothing,
           );
           expect(

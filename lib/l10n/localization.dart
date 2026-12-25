@@ -119,8 +119,8 @@ extension LocalizedApiError on ApiError {
 /// Localizes app-owned error messages from the existing service interfaces.
 /// This is deliberately an exact match, never a replacement within API content.
 String localizedError(String message, AppLocalizations l) => switch (message) {
-  'خطأ بالإتصال بالإنترنت' => l.connectionError,
-  'نفذ الوقت' => l.timeout,
+  'خطأ بالاتصال بالإنترنت' => l.connectionError,
+  'نفد الوقت' => l.timeout,
   'لا توجد نتائج' => l.noResults,
   'خطأ غير متوقع' => l.unexpectedError,
   'يحتاج خادم البحث إلى تحديث لدعم استبعاد عوامل التصفية' =>

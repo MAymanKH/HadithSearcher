@@ -26,7 +26,6 @@ void main() async {
         'Gulzar',
         'Lateef',
         'Reem Kufi',
-        'Rubik',
         'Tajawal',
         'Noto Naskh Arabic'
       ],

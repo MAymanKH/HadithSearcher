@@ -30,10 +30,6 @@ Roboto-Regular.ttf
 Copyright 2011 Google Inc. All Rights Reserved.
 http://www.apache.org/licenses/LICENSE-2.0
 
-Rubik-VariableFont_wght.ttf
-Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
-https://scripts.sil.org/OFL
-
 Lateef license declaration from the bundled font:
 Copyright (c) 1994-2023, SIL International (http://www.sil.org/).
 

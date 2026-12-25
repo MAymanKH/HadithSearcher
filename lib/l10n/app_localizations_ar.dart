@@ -69,7 +69,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get systemTheme => 'إتباع النظام';
+  String get systemTheme => 'اتباع النظام';
 
   @override
   String get lightTheme => 'الوضع النهاري';
@@ -123,13 +123,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noExplanation => 'لا يوجد شرح لهذا الحديث';
 
   @override
-  String get loadingExplanation => 'جارٍ البحث عن الشرح...';
+  String get connectionError => 'خطأ بالاتصال بالإنترنت';
 
   @override
-  String get connectionError => 'خطأ بالإتصال بالإنترنت';
-
-  @override
-  String get timeout => 'نفذ الوقت';
+  String get timeout => 'نفد الوقت';
 
   @override
   String get noResults => 'لا توجد نتائج';
@@ -138,19 +135,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unexpectedError => 'خطأ غير متوقع';
 
   @override
-  String get connectionHelp => 'تأكد من إتصالك بالإنترنت وأعد المحاولة';
+  String get connectionHelp => 'تأكد من اتصالك بالإنترنت وأعد المحاولة';
 
   @override
-  String get timeoutHelp => 'تأكد من إتصالك بإنترنت مستقر وأعد المحاولة';
-
-  @override
-  String get explanationTimeout => 'نفذ الوقت - تأكد من إتصالك بإنترنت مستقر';
+  String get timeoutHelp => 'تأكد من اتصالك بإنترنت مستقر وأعد المحاولة';
 
   @override
   String get unexpectedHelp => 'حدث خطأ غير متوقع، حاول مرة أخرى';
-
-  @override
-  String get noResultsHelp => 'استخدم كلمات أو إعدادات أخرى';
 
   @override
   String get arabicOnlySearchNotice => 'يدعم البحث حاليًا اللغة العربية فقط.';
@@ -158,10 +149,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get serverUpdateRequired =>
       'يحتاج خادم البحث إلى تحديث لدعم استبعاد عوامل التصفية';
-
-  @override
-  String get serverUpdateHelp =>
-      'حدّث الخادم أو اختر عددًا أقل من الخيارات للبحث';
 
   @override
   String get favouriteAddFailed => 'تعذّر حفظ الحديث';
@@ -420,9 +407,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get later => 'لاحقاً';
-
-  @override
-  String get updateNow => 'تحديث الآن';
 
   @override
   String get updateOpenFailed => 'تعذر فتح صفحة التحديث. حاول مرة أخرى لاحقاً.';

@@ -761,10 +761,10 @@ class _SearchViewState extends State<SearchView> with ScrollToTopMixin {
       if (hasNoResults) {
         icon = Icons.search_off_rounded;
         title = context.l10n.noResults;
-      } else if (vm.errorMessage!.contains('خطأ بالإتصال')) {
+      } else if (vm.errorMessage!.contains('خطأ بالاتصال')) {
         icon = Icons.wifi_off_rounded;
         title = context.l10n.connectionError;
-      } else if (vm.errorMessage!.contains('نفذ الوقت')) {
+      } else if (vm.errorMessage!.contains('نفد الوقت')) {
         icon = Icons.timer_off_rounded;
         title = context.l10n.timeout;
       } else {

@@ -124,9 +124,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noExplanation => 'No explanation available for this hadith';
 
   @override
-  String get loadingExplanation => 'Finding the explanation...';
-
-  @override
   String get connectionError => 'Connection error';
 
   @override
@@ -146,14 +143,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check that your internet connection is stable and try again';
 
   @override
-  String get explanationTimeout =>
-      'Request timed out. Check that your internet connection is stable';
-
-  @override
   String get unexpectedHelp => 'Something went wrong. Try again';
-
-  @override
-  String get noResultsHelp => 'Try different words or filters';
 
   @override
   String get arabicOnlySearchNotice => 'Search currently supports Arabic only.';
@@ -161,10 +151,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get serverUpdateRequired =>
       'The search server needs an update to support filter exclusions';
-
-  @override
-  String get serverUpdateHelp =>
-      'Update the server or select fewer search options';
 
   @override
   String get favouriteAddFailed => 'Could not save the hadith';
@@ -424,9 +410,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get later => 'Later';
-
-  @override
-  String get updateNow => 'Update now';
 
   @override
   String get updateOpenFailed =>
