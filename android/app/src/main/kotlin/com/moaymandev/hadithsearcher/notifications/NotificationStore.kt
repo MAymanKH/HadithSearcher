@@ -79,14 +79,18 @@ class NotificationStore(context: Context) {
         }.getOrNull()
     }
 
-    fun writeCachedFeed(rawJson: String) {
-        runCatching {
-            val tmp = File(appContext.filesDir, "$CACHE_FILE_NAME.${System.nanoTime()}.tmp")
+    fun writeCachedFeed(rawJson: String): Boolean {
+        val tmp = File(appContext.filesDir, "$CACHE_FILE_NAME.${System.nanoTime()}.tmp")
+        return try {
             tmp.writeText(rawJson, Charsets.UTF_8)
             if (!tmp.renameTo(cacheFile)) {
                 cacheFile.writeText(rawJson, Charsets.UTF_8)
                 tmp.delete()
             }
+            true
+        } catch (_: Exception) {
+            tmp.delete()
+            false
         }
     }
 

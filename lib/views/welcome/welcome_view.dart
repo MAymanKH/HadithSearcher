@@ -55,6 +55,15 @@ class _WelcomeViewState extends State<WelcomeView> {
       final savedWelcome = savedNotifications
           ? await settingsVm.completeWelcome()
           : false;
+      if (!savedWelcome && effectiveNotifications) {
+        try {
+          await notifications.configure(
+            enabled: false,
+            language: settingsVm.settings.language,
+            resetBaseline: false,
+          );
+        } catch (_) {}
+      }
       if (mounted) setState(() => _failed = !savedWelcome);
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'notifications.welcome_setup');

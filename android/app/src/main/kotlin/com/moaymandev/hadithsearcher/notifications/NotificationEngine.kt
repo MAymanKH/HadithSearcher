@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import io.sentry.Sentry
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -18,6 +20,7 @@ enum class SyncOutcome {
 object NotificationEngine {
     private const val FOREGROUND_COOLDOWN_MS = 30L * 60L * 1000L
     private const val HTTP_TIMEOUT_MS = 10_000
+    private const val MAX_FEED_BYTES = 2 * 1024 * 1024
     private val syncLock = Any()
 
     fun configure(
@@ -153,9 +156,10 @@ object NotificationEngine {
     }
 
     private fun saveFetchedFeed(store: NotificationStore, result: FetchResult.Updated) {
-        store.writeCachedFeed(result.body)
-        store.etag = result.etag
-        store.lastModified = result.lastModified
+        if (store.writeCachedFeed(result.body)) {
+            store.etag = result.etag
+            store.lastModified = result.lastModified
+        }
     }
 
     private sealed class FetchResult {
@@ -189,12 +193,21 @@ object NotificationEngine {
             when {
                 code == HttpURLConnection.HTTP_NOT_MODIFIED -> FetchResult.NotModified
                 code == HttpURLConnection.HTTP_OK -> {
-                    val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    FetchResult.Updated(
-                        body = body,
-                        etag = connection.getHeaderField("ETag"),
-                        lastModified = connection.getHeaderField("Last-Modified"),
-                    )
+                    val body = readBoundedUtf8(connection.inputStream, MAX_FEED_BYTES)
+                    if (body == null) {
+                        reportDiagnosticsError(
+                            operation = "notifications.fetchFeed",
+                            error = IllegalStateException("Notification feed exceeded size limit"),
+                            details = mapOf("max_bytes" to MAX_FEED_BYTES, "host" to url.host),
+                        )
+                        FetchResult.PermanentError
+                    } else {
+                        FetchResult.Updated(
+                            body = body,
+                            etag = connection.getHeaderField("ETag"),
+                            lastModified = connection.getHeaderField("Last-Modified"),
+                        )
+                    }
                 }
                 code in 500..599 || code == 429 -> FetchResult.RetryableError
                 else -> {
@@ -214,6 +227,22 @@ object NotificationEngine {
         } finally {
             connection?.disconnect()
         }
+    }
+
+    private fun readBoundedUtf8(stream: InputStream, maxBytes: Int): String? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        stream.use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > maxBytes) return null
+                output.write(buffer, 0, read)
+            }
+        }
+        return String(output.toByteArray(), Charsets.UTF_8)
     }
 
     private fun reportDiagnosticsError(

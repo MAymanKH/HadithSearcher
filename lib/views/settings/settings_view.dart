@@ -25,6 +25,7 @@ class SettingsView extends StatefulWidget {
 
 class _SettingsViewState extends State<SettingsView> {
   bool _transferring = false;
+  bool _togglingNotifications = false;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +95,9 @@ class _SettingsViewState extends State<SettingsView> {
               key: const Key('settings-notifications-toggle'),
               title: Text(l10n.notifications),
               value: vm.settings.notificationsEnabled,
-              onChanged: (enabled) => _toggleNotifications(context, vm, enabled),
+              onChanged: _togglingNotifications
+                  ? null
+                  : (enabled) => _toggleNotifications(context, vm, enabled),
             ),
           ),
           const SizedBox(height: 12),
@@ -269,54 +272,65 @@ class _SettingsViewState extends State<SettingsView> {
     SettingsViewModel vm,
     bool enabled,
   ) async {
-    final notifications = context.read<NotificationService?>();
-    if (enabled) {
-      final granted = notifications == null
-          ? true
-          : await notifications.requestPermission();
-      if (!granted) {
-        TelemetryService.event('notifications_permission_denied', {
-          'source': 'settings',
-        });
-        if (!context.mounted) return;
-        showAppSnackBar(
-          context,
-          SnackBar(
-            content: Text(context.l10n.notificationsPermissionDenied),
-            action: SnackBarAction(
-              label: context.l10n.openSettings,
-              onPressed: () => notifications.openNotificationSettings(),
+    if (_togglingNotifications) return;
+    setState(() => _togglingNotifications = true);
+    try {
+      final notifications = context.read<NotificationService?>();
+      if (enabled) {
+        final granted = notifications == null
+            ? true
+            : await notifications.requestPermission();
+        if (!granted) {
+          TelemetryService.event('notifications_permission_denied', {
+            'source': 'settings',
+          });
+          if (!context.mounted) return;
+          showAppSnackBar(
+            context,
+            SnackBar(
+              content: Text(context.l10n.notificationsPermissionDenied),
+              action: SnackBarAction(
+                label: context.l10n.openSettings,
+                onPressed: () => notifications.openNotificationSettings(),
+              ),
             ),
-          ),
-        );
+          );
+          return;
+        }
+      }
+      final saved = await vm.setNotificationsEnabled(enabled);
+      if (!saved) {
+        if (context.mounted) {
+          showAppSnackBar(
+            context,
+            SnackBar(content: Text(context.l10n.preferencesSaveFailed)),
+          );
+        }
         return;
       }
-      final saved = await vm.setNotificationsEnabled(true);
-      await notifications?.configure(
-        enabled: true,
-        language: vm.settings.language,
-        resetBaseline: true,
-      );
-      if (saved) {
-        TelemetryService.event('notifications_preference_changed', {
-          'source': 'settings',
-          'enabled': true,
-          'permission_granted': true,
-        });
+      try {
+        await notifications?.configure(
+          enabled: enabled,
+          language: vm.settings.language,
+          resetBaseline: enabled,
+        );
+      } catch (_) {
+        await vm.setNotificationsEnabled(!enabled);
+        if (context.mounted) {
+          showAppSnackBar(
+            context,
+            SnackBar(content: Text(context.l10n.preferencesSaveFailed)),
+          );
+        }
+        return;
       }
-      return;
-    }
-    final saved = await vm.setNotificationsEnabled(false);
-    await notifications?.configure(
-      enabled: false,
-      language: vm.settings.language,
-      resetBaseline: false,
-    );
-    if (saved) {
       TelemetryService.event('notifications_preference_changed', {
         'source': 'settings',
-        'enabled': false,
+        'enabled': enabled,
+        if (enabled) 'permission_granted': true,
       });
+    } finally {
+      if (mounted) setState(() => _togglingNotifications = false);
     }
   }
 

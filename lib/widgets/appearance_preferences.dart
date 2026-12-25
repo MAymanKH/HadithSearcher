@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/localization.dart';
@@ -26,11 +28,18 @@ class AppearancePreferences extends StatelessWidget {
             if (value != null) {
               vm.setLanguage(value);
               if (vm.notificationsSetupCompleted) {
-                context.read<NotificationService?>()?.configure(
-                  enabled: vm.settings.notificationsEnabled,
-                  language: value,
-                  resetBaseline: false,
-                );
+                final notifications = context.read<NotificationService?>();
+                if (notifications != null) {
+                  unawaited(
+                    notifications
+                        .configure(
+                          enabled: vm.settings.notificationsEnabled,
+                          language: value,
+                          resetBaseline: false,
+                        )
+                        .catchError((Object _, StackTrace _) {}),
+                  );
+                }
               }
             }
           },

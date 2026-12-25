@@ -54,6 +54,14 @@ class _NotificationSetupViewState extends State<NotificationSetupView> {
           'enabled': effectiveEnabled,
           if (requested) 'permission_granted': effectiveEnabled,
         });
+      } else if (effectiveEnabled) {
+        try {
+          await notifications.configure(
+            enabled: false,
+            language: settingsVm.settings.language,
+            resetBaseline: false,
+          );
+        } catch (_) {}
       }
       if (mounted) setState(() => _failed = !saved);
     } catch (error, stack) {

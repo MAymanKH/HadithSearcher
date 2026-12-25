@@ -7,6 +7,7 @@ import '../../models/remote_notification.dart';
 import '../../services/notification_service.dart';
 import '../../services/shared_text_service.dart';
 import '../../services/telemetry/telemetry_service.dart';
+import '../../services/update_service.dart';
 import '../../viewmodels/settings_viewmodel.dart';
 import '../../widgets/app_bar_back_button.dart';
 import '../../widgets/app_loading_indicator.dart';
@@ -78,12 +79,14 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
   }
 
   String _dateHeaderLabel(DateTime date, DateTime now, String localeName) {
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(date.year, date.month, date.day);
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final target = DateTime.utc(date.year, date.month, date.day);
     final diffDays = today.difference(target).inDays;
     if (diffDays == 0) return context.l10n.today;
     if (diffDays == 1) return context.l10n.yesterday;
-    return DateFormat.yMMMd(localeName).format(target);
+    return DateFormat.yMMMd(localeName).format(
+      DateTime(date.year, date.month, date.day),
+    );
   }
 
   List<_DateGroup> _groupByDate(List<RemoteNotification> items) {
@@ -110,6 +113,7 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
     final l10n = context.l10n;
     final service = context.watch<NotificationService>();
     final settingsVm = context.watch<SettingsViewModel>();
+    final isCheckingUpdates = context.watch<UpdateService?>()?.isChecking ?? false;
     final localeName = settingsVm.locale.languageCode;
     final items = service.history;
 
@@ -123,7 +127,13 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
       ),
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: _buildBody(context, service, items, localeName),
+        child: _buildBody(
+          context,
+          service,
+          items,
+          localeName,
+          isCheckingUpdates: isCheckingUpdates,
+        ),
       ),
     );
   }
@@ -132,8 +142,9 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
     BuildContext context,
     NotificationService service,
     List<RemoteNotification> items,
-    String localeName,
-  ) {
+    String localeName, {
+    required bool isCheckingUpdates,
+  }) {
     if (service.isLoadingHistory && items.isEmpty) {
       return const Center(child: AppLoadingIndicator());
     }
@@ -201,7 +212,12 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
             for (final item in group.items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _buildNotificationCard(context, item, timeFormat),
+                child: _buildNotificationCard(
+                  context,
+                  item,
+                  timeFormat,
+                  isCheckingUpdates: isCheckingUpdates,
+                ),
               ),
           ],
         );
@@ -212,8 +228,9 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
   Widget _buildNotificationCard(
     BuildContext context,
     RemoteNotification item,
-    DateFormat timeFormat,
-  ) {
+    DateFormat timeFormat, {
+    required bool isCheckingUpdates,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final localTime = timeFormat.format(item.publishedAt.toLocal());
@@ -272,7 +289,11 @@ class _NotificationHistoryViewState extends State<NotificationHistoryView> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.tonalIcon(
-                  onPressed: () => _handleAction(item),
+                  onPressed:
+                      item.action == NotificationActionType.update &&
+                          isCheckingUpdates
+                      ? null
+                      : () => _handleAction(item),
                   icon: Icon(actionIcon, size: 18),
                   label: Text(actionLabel),
                 ),

@@ -133,9 +133,14 @@ object NotificationPoster {
                 val totalCount = priorDistinct.size + postedChannelItems.size
                 val channelLabel = NotificationChannels.channelTitle(channel, language)
                 val summaryText = if (isArabic) {
-                    "$totalCount إشعارات"
+                    when {
+                        totalCount == 1 -> "إشعار واحد"
+                        totalCount == 2 -> "إشعاران"
+                        totalCount in 3..10 -> "$totalCount إشعارات"
+                        else -> "$totalCount إشعارًا"
+                    }
                 } else {
-                    "$totalCount notifications"
+                    if (totalCount == 1) "1 notification" else "$totalCount notifications"
                 }
                 val inboxStyle = NotificationCompat.InboxStyle()
                     .setBigContentTitle(channelLabel)

@@ -116,7 +116,9 @@ class RemoteNotification {
       if (expiresAt == null) return null;
     }
 
-    var action = NotificationActionType.fromString(raw['action'] as String?);
+    final actionRaw = raw['action'];
+    if (actionRaw != null && actionRaw is! String) return null;
+    var action = NotificationActionType.fromString(actionRaw as String?);
     Uri? parsedUrl;
     final urlRaw = raw['url'];
     if (urlRaw is String && urlRaw.trim().isNotEmpty) {
@@ -220,11 +222,15 @@ class NotificationTapAction {
 
   static NotificationTapAction? tryParse(Object? raw) {
     if (raw is! Map) return null;
-    final action = NotificationActionType.fromString(raw['action'] as String?);
-    final body = (raw['body'] as String? ?? '').trim();
-    final urlRaw = raw['url'] as String?;
+    final actionRaw = raw['action'];
+    final bodyRaw = raw['body'];
+    final urlRaw = raw['url'];
+    final action = NotificationActionType.fromString(
+      actionRaw is String ? actionRaw : null,
+    );
+    final body = (bodyRaw is String ? bodyRaw : '').trim();
     Uri? url;
-    if (urlRaw != null && urlRaw.trim().isNotEmpty) {
+    if (urlRaw is String && urlRaw.trim().isNotEmpty) {
       final candidate = Uri.tryParse(urlRaw.trim());
       if (candidate != null &&
           (candidate.scheme == 'https' || candidate.scheme == 'http') &&

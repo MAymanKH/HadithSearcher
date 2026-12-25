@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -546,5 +547,99 @@ void main() {
       expect(service.history.map((e) => e.id).toList(), [2, 1]);
       expect(service.historyFailed, isFalse);
     });
+
+    test('malformed action types are skipped instead of throwing', () {
+      final raw = jsonEncode({
+        'notifications': [
+          {
+            'id': 1,
+            'category': 'hadith',
+            'title': 'Bad action',
+            'body': 'Body',
+            'published_at': '2026-12-25T10:00:00Z',
+            'action': 42,
+          },
+          {
+            'id': 2,
+            'category': 'hadith',
+            'title': 'Valid',
+            'body': 'Body',
+            'published_at': '2026-12-25T11:00:00Z',
+            'action': 'none',
+          },
+        ],
+      });
+
+      final parsed = RemoteNotification.parseFeed(raw);
+      expect(parsed.map((e) => e.id).toList(), [2]);
+      expect(
+        NotificationTapAction.tryParse({'action': 123, 'body': 456, 'url': 789}),
+        isNotNull,
+      );
+      expect(
+        NotificationTapAction.tryParse({'action': 'url', 'url': 123}),
+        isNull,
+      );
+    });
+
+    test('loadHistory queues forceRefresh while an initial load is in flight', () async {
+      final firstFetch = Completer<String?>();
+      final platform = _DelayedHistoryPlatform(
+        firstFetch: firstFetch.future,
+        secondFetch: jsonEncode({
+          'notifications': [
+            {
+              'id': 5,
+              'category': 'hadith',
+              'title': 'Updated',
+              'body': 'Body',
+              'published_at': '2026-12-25T12:00:00Z',
+            },
+          ],
+        }),
+      );
+      final service = NotificationService(
+        platform: platform,
+        packageInfo: () async => PackageInfo(
+          appName: 'Hadith Searcher',
+          packageName: 'com.moaymandev.hadithsearcher',
+          version: '3.0.8',
+          buildNumber: '270',
+        ),
+        now: () => DateTime.parse('2026-12-25T15:00:00Z'),
+      );
+      addTearDown(service.dispose);
+
+      final initial = service.loadHistory();
+      await Future<void>.delayed(Duration.zero);
+      final refresh = service.loadHistory(forceRefresh: true);
+      firstFetch.complete(jsonEncode({'notifications': []}));
+
+      await Future.wait([initial, refresh]);
+      expect(platform.remoteFetches, 2);
+      expect(service.history.map((e) => e.id).toList(), [5]);
+    });
   });
+}
+
+class _DelayedHistoryPlatform extends FakeNotificationPlatform {
+  final Future<String?> firstFetch;
+  final String secondFetch;
+  int remoteFetches = 0;
+
+  _DelayedHistoryPlatform({
+    required this.firstFetch,
+    required this.secondFetch,
+  });
+
+  @override
+  Future<String?> getHistoryJson({
+    required bool forceRefresh,
+    bool cacheOnly = false,
+  }) {
+    historyCalls.add((forceRefresh: forceRefresh, cacheOnly: cacheOnly));
+    if (cacheOnly) return Future.value(null);
+    remoteFetches++;
+    return remoteFetches == 1 ? firstFetch : Future.value(secondFetch);
+  }
 }

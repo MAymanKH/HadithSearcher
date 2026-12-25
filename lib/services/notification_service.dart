@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -155,6 +156,8 @@ class NotificationService extends ChangeNotifier {
   bool _isLoadingHistory = false;
   bool _historyFailed = false;
   bool _disposed = false;
+  Future<void>? _activeHistoryLoad;
+  bool _pendingForceRefresh = false;
 
   int get actionRevision => _actionRevision;
   List<RemoteNotification> get history => _history;
@@ -282,77 +285,100 @@ class NotificationService extends ChangeNotifier {
   ///
   /// When [forceRefresh] is false, cached entries are displayed immediately
   /// before revalidating against the remote feed in the same call.
-  Future<void> loadHistory({bool forceRefresh = false}) async {
-    if (_isLoadingHistory) return;
+  Future<void> loadHistory({bool forceRefresh = false}) {
+    if (_activeHistoryLoad != null) {
+      if (forceRefresh) _pendingForceRefresh = true;
+      return _activeHistoryLoad!;
+    }
+    final load = _runLoadHistory(forceRefresh: forceRefresh);
+    _activeHistoryLoad = load;
+    load.whenComplete(() {
+      if (identical(_activeHistoryLoad, load)) {
+        _activeHistoryLoad = null;
+      }
+    });
+    return load;
+  }
+
+  Future<void> _runLoadHistory({required bool forceRefresh}) async {
     _isLoadingHistory = true;
     _historyFailed = false;
     if (!_disposed) notifyListeners();
 
     try {
-      await TelemetryService.trace('notifications.loadHistory', () async {
-        final info = await _packageInfo();
-        final appVersion = info.version;
+      var effectiveForceRefresh = forceRefresh;
+      do {
+        _pendingForceRefresh = false;
+        await TelemetryService.trace('notifications.loadHistory', () async {
+          final info = await _packageInfo();
+          final appVersion = info.version;
 
-        if (!forceRefresh) {
-          final cachedJson = await _platform.getHistoryJson(
-            forceRefresh: false,
-            cacheOnly: true,
-          );
-          if (cachedJson != null && cachedJson.trim().isNotEmpty) {
-            _applyHistoryJson(cachedJson, appVersion);
-            if (!_disposed) notifyListeners();
-          }
-        }
-
-        String? rawJson = await _platform.getHistoryJson(
-          forceRefresh: true,
-          cacheOnly: false,
-        );
-
-        // Fallback for non-Android platforms or widget tests without a native bridge.
-        final shouldUseDartFallback =
-            rawJson == null &&
-            _platform is MethodChannelNotificationPlatform &&
-            (kIsWeb || !Platform.isAndroid);
-        if (shouldUseDartFallback) {
-          try {
-            final uri = Uri.parse(feedUrl);
-            final response = await retryGet(
-              () => _httpGet(uri),
-              const Duration(seconds: 10),
+          if (!effectiveForceRefresh) {
+            final cachedJson = await _platform.getHistoryJson(
+              forceRefresh: false,
+              cacheOnly: true,
             );
-            if (response.statusCode == 200) {
-              rawJson = response.body;
-            } else {
-              TelemetryService.report(
-                StateError('Notification history HTTP failure'),
-                StackTrace.current,
-                'notifications.loadHistory',
-                details: {'status_code': response.statusCode, 'host': uri.host},
+            if (cachedJson != null && cachedJson.trim().isNotEmpty) {
+              _applyHistoryJson(cachedJson, appVersion);
+              if (!_disposed) notifyListeners();
+            }
+          }
+
+          String? rawJson = await _platform.getHistoryJson(
+            forceRefresh: true,
+            cacheOnly: false,
+          );
+
+          // Fallback for non-Android platforms or widget tests without a native bridge.
+          final shouldUseDartFallback =
+              rawJson == null &&
+              _platform is MethodChannelNotificationPlatform &&
+              (kIsWeb || !Platform.isAndroid);
+          if (shouldUseDartFallback) {
+            try {
+              final uri = Uri.parse(feedUrl);
+              final response = await retryGet(
+                () => _httpGet(uri),
+                const Duration(seconds: 10),
               );
+              if (response.statusCode == 200) {
+                rawJson = utf8.decode(response.bodyBytes);
+              } else {
+                TelemetryService.report(
+                  StateError('Notification history HTTP failure'),
+                  StackTrace.current,
+                  'notifications.loadHistory',
+                  details: {
+                    'status_code': response.statusCode,
+                    'host': uri.host,
+                  },
+                );
+                if (_history.isEmpty) {
+                  _historyFailed = true;
+                }
+              }
+            } catch (_) {
               if (_history.isEmpty) {
                 _historyFailed = true;
               }
             }
-          } catch (_) {
-            if (_history.isEmpty) {
-              _historyFailed = true;
-            }
           }
-        }
 
-        if (rawJson != null && rawJson.trim().isNotEmpty) {
-          _applyHistoryJson(rawJson, appVersion);
-        } else if (_history.isEmpty) {
-          _historyFailed = rawJson == null;
-        }
-      });
+          if (rawJson != null && rawJson.trim().isNotEmpty) {
+            _applyHistoryJson(rawJson, appVersion);
+          } else if (_history.isEmpty) {
+            _historyFailed = rawJson == null;
+          }
+        });
+        effectiveForceRefresh = true;
+      } while (_pendingForceRefresh && !_disposed);
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'notifications.loadHistory');
       if (_history.isEmpty) {
         _historyFailed = true;
       }
     } finally {
+      _pendingForceRefresh = false;
       _isLoadingHistory = false;
       if (!_disposed) notifyListeners();
     }
