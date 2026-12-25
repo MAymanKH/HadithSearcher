@@ -130,14 +130,14 @@ class TelemetryService extends ChangeNotifier {
         try {
           await backend.setAnalyticsEnabled(false);
         } catch (_) {
-          _error = 'تعذر تشغيل إحصاءات الاستخدام حالياً.';
+          _error = 'تعذر إيقاف إحصاءات الاستخدام حالياً.';
         }
       }
       if (!diagnostics) {
         try {
           await backend.setDiagnosticsEnabled(false);
         } catch (_) {
-          _error = 'تعذر تشغيل تقارير الأعطال حالياً.';
+          _error = 'تعذر إيقاف تقارير الأعطال حالياً.';
         }
       }
       final next = TelemetryConsent(
@@ -155,6 +155,7 @@ class TelemetryService extends ChangeNotifier {
       );
       return _error == null;
     } catch (_) {
+      _consent = previous;
       _error = 'تعذر حفظ الاختيار أو تشغيل الخدمة. حاول مرة أخرى.';
       return false;
     } finally {

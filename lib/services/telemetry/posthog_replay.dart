@@ -47,7 +47,7 @@ class PostHogReplay {
     await _wifiQueue?.close();
   }
 
-  void flushQueued() => _wifiQueue?.flush();
+  void flushQueued() => _wifiQueue?.flush(force: true);
 
   void _abortRequest() {
     final abort = _activeAbort;
@@ -76,6 +76,9 @@ class PostHogReplay {
         'array/${Uri.encodeComponent(token)}/config',
       ).replace(host: assetsHost),
     );
+    if (response.statusCode == 429 || response.statusCode >= 500) {
+      throw HttpException('PostHog config HTTP ${response.statusCode}');
+    }
     _configExpires = now.add(_configLifetime);
     if (response.statusCode != 200) return;
     final config = jsonDecode(response.body);

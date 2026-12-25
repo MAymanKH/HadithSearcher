@@ -51,10 +51,13 @@ class _SessionReplayViewState extends State<SessionReplayView>
     _updateRecording();
   }
 
+  bool get _isForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
   void _updateRecording() {
-    final active =
-        widget.telemetry.replayEnabled &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final active = widget.telemetry.replayEnabled && _isForeground;
     if (active) {
       _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => _capture());
     } else {
@@ -68,7 +71,7 @@ class _SessionReplayViewState extends State<SessionReplayView>
   }
 
   void _capture() {
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    if (!_isForeground) {
       return;
     }
     final tap = _tap;
@@ -77,9 +80,7 @@ class _SessionReplayViewState extends State<SessionReplayView>
   }
 
   Future<({Size size, Uint8List png})?> _captureFrame() async {
-    if (!mounted ||
-        !widget.telemetry.replayEnabled ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    if (!mounted || !widget.telemetry.replayEnabled || !_isForeground) {
       return null;
     }
     final boundary = _boundaryKey.currentContext?.findRenderObject();
@@ -96,7 +97,7 @@ class _SessionReplayViewState extends State<SessionReplayView>
       if (data == null ||
           !mounted ||
           !widget.telemetry.replayEnabled ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+          !_isForeground) {
         return null;
       }
       return (size: size, png: Uint8List.sublistView(data));

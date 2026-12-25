@@ -3,10 +3,16 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hadithsearcher/services/telemetry/posthog_replay.dart';
+import 'package:hadithsearcher/services/telemetry/telemetry_service.dart';
+import 'package:hadithsearcher/widgets/session_replay_view.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_backend.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -102,4 +108,110 @@ void main() {
     expect(configAttempts, 2);
     expect(uploads, 1);
   });
+
+  test('retries config fetch after 30s on HTTP 503 instead of caching for 5 minutes', () async {
+    var configAttempts = 0;
+    var uploads = 0;
+    final replay = PostHogReplay(
+      'phc_test',
+      Uri.parse('http://127.0.0.1'),
+      client: MockClient((request) async {
+        if (request.method == 'GET') {
+          configAttempts++;
+          if (configAttempts == 1) {
+            return http.Response('unavailable', 503);
+          }
+          return http.Response('{"sessionRecording":true}', 200);
+        }
+        uploads++;
+        return http.Response('', 200);
+      }),
+    );
+    addTearDown(replay.close);
+
+    final png = Uint8List.fromList([1, 2, 3]);
+    final t0 = DateTime.utc(2026);
+    await replay.capture(
+      now: t0,
+      distinctId: 'test-device',
+      sessionId: '00000000-0000-7000-8000-000000000001',
+      screen: 'search',
+      captureFrame: () async => (size: const Size(360, 800), png: png),
+    );
+    expect(configAttempts, 1);
+    expect(uploads, 0);
+
+    await replay.capture(
+      now: t0.add(const Duration(seconds: 10)),
+      distinctId: 'test-device',
+      sessionId: '00000000-0000-7000-8000-000000000001',
+      screen: 'search',
+      captureFrame: () async => (size: const Size(360, 800), png: png),
+    );
+    expect(configAttempts, 1);
+
+    await replay.capture(
+      now: t0.add(const Duration(seconds: 31)),
+      distinctId: 'test-device',
+      sessionId: '00000000-0000-7000-8000-000000000001',
+      screen: 'search',
+      captureFrame: () async => (size: const Size(360, 800), png: png),
+    );
+    expect(configAttempts, 2);
+    expect(uploads, 1);
+  });
+
+  testWidgets(
+    'SessionReplayView records when lifecycleState is null and pauses in background',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final backend = _CountingReplayBackend();
+      final telemetry = TelemetryService(
+        preferences: preferences,
+        backend: backend,
+        policy: TelemetryPolicy.alwaysOn,
+      );
+      addTearDown(telemetry.dispose);
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+
+      expect(WidgetsBinding.instance.lifecycleState, isNull);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SessionReplayView(
+            telemetry: telemetry,
+            child: const SizedBox(width: 100, height: 100),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(backend.captures, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 2));
+      expect(backend.captures, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 1));
+      expect(backend.captures, 2);
+    },
+  );
+}
+
+class _CountingReplayBackend extends FakeBackend
+    implements TelemetryReplayBackend {
+  int captures = 0;
+
+  @override
+  Future<void> captureReplay(
+    CaptureReplayFrame captureFrame,
+    Offset? tap,
+  ) async {
+    captures++;
+  }
 }

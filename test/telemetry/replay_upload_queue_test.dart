@@ -82,4 +82,32 @@ void main() {
       }
     },
   );
+
+  test(
+    'forced flush cancels retry backoff and uploads immediately',
+    () async {
+      var allowUpload = false;
+      final requests = <Uint8List>[];
+      final queue = open('project:identity', (body) async {
+        if (!allowUpload) return null;
+        requests.add(body);
+        return 200;
+      });
+      try {
+        final payload = Uint8List.fromList([7, 8, 9]);
+        expect(await queue.enqueue('session', payload), isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(requests, isEmpty);
+
+        allowUpload = true;
+        await queue.flush();
+        expect(requests, isEmpty);
+
+        await queue.flush(force: true);
+        expect(requests, [payload]);
+      } finally {
+        await queue.close();
+      }
+    },
+  );
 }

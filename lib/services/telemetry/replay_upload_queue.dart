@@ -82,8 +82,14 @@ class ReplayUploadQueue {
     return saved;
   }
 
-  Future<void> flush() {
-    if (_closed || _retry != null) return Future.value();
+  Future<void> flush({bool force = false}) {
+    if (_closed) return Future.value();
+    if (_retry != null) {
+      if (!force) return Future.value();
+      _retry?.cancel();
+      _retry = null;
+      _consecutiveFailures = 0;
+    }
     return _flushing ??= _drain();
   }
 

@@ -206,6 +206,7 @@ void main() {
       await service.save(diagnostics: true, analytics: true);
       backend.failDiagnostics = true;
       expect(await service.save(diagnostics: false, analytics: false), false);
+      expect(service.error, contains('إيقاف'));
       expect(backend.analytics, false);
       final restored = TelemetryConsent.read(
         service.preferences.getString(TelemetryService.consentKey),
