@@ -41,8 +41,8 @@ Malformed individual entries are skipped without affecting the rest of the feed.
 
 ## Delivery behavior
 
-- **Polling schedule:** Android WorkManager runs `NotificationWorker` every 2 hours when network is available, with exponential backoff retries on transient failures. Foreground checks run on app launch and resume with a 30-minute cooldown.
-- **Caching:** Conditional HTTP requests (`If-None-Match` / `If-Modified-Since`) and a local `notifications_cache.json` file keep bandwidth low and keep Notification History readable offline.
+- **Polling schedule:** Android WorkManager runs `NotificationWorker` every 30 minutes with a 10-minute flex window so the OS can batch network wakeups, requiring network connectivity and battery-not-low. Transient failures retry once after a 5-minute backoff before waiting for the next cycle. Background runs skip if a check succeeded within the last 15 minutes or if system notification permission is revoked, and foreground checks run on app launch and resume with a 30-minute cooldown.
+- **Caching:** Conditional HTTP requests (`If-None-Match` / `If-Modified-Since`) and a local `notifications_cache.json` file keep bandwidth low and keep Notification History readable offline. On `304 Not Modified`, the worker skips reading and parsing the cached file unless the cache has not been evaluated yet or a scheduled future entry has reached `published_at`.
 - **Skipping historical entries:** Fresh installs, app updates, migration from older versions, and re-enabling notifications set a baseline timestamp to the current time so older entries are not blasted as system alerts.
 - **Missed notifications:** Unexpired entries published after the baseline and not yet in the persisted delivered ID set are delivered to existing users. Multiple entries in the same channel are grouped under a summary notification.
 - **Channels:** `hadiths`, `updates`, and `others` use default Android importance with standard sound and vibration, respecting system notification settings.

@@ -47,17 +47,45 @@ class NotificationStore(context: Context) {
             prefs.edit().putString(KEY_LAST_APP_VERSION, value).apply()
         }
 
-    var etag: String?
+    val etag: String?
         get() = prefs.getString(KEY_ETAG, null)
+
+    val lastModified: String?
+        get() = prefs.getString(KEY_LAST_MODIFIED, null)
+
+    var scheduleVersion: Int
+        get() = prefs.getInt(KEY_SCHEDULE_VERSION, 0)
         set(value) {
-            prefs.edit().putString(KEY_ETAG, value).apply()
+            prefs.edit().putInt(KEY_SCHEDULE_VERSION, value).apply()
         }
 
-    var lastModified: String?
-        get() = prefs.getString(KEY_LAST_MODIFIED, null)
-        set(value) {
-            prefs.edit().putString(KEY_LAST_MODIFIED, value).apply()
-        }
+    val cacheEvaluated: Boolean
+        get() = prefs.getBoolean(KEY_CACHE_EVALUATED, false)
+
+    val nextPendingPublishMs: Long
+        get() = prefs.getLong(KEY_NEXT_PENDING_PUBLISH_MS, 0L)
+
+    fun saveFeedMetadata(etag: String?, lastModified: String?) {
+        prefs.edit()
+            .putString(KEY_ETAG, etag)
+            .putString(KEY_LAST_MODIFIED, lastModified)
+            .putBoolean(KEY_CACHE_EVALUATED, false)
+            .putLong(KEY_NEXT_PENDING_PUBLISH_MS, 0L)
+            .apply()
+    }
+
+    fun clearFeedMetadata() {
+        saveFeedMetadata(etag = null, lastModified = null)
+    }
+
+    fun markCacheEvaluated(evaluated: Boolean, nextPendingPublishMs: Long = 0L) {
+        prefs.edit()
+            .putBoolean(KEY_CACHE_EVALUATED, evaluated)
+            .putLong(KEY_NEXT_PENDING_PUBLISH_MS, if (evaluated) nextPendingPublishMs else 0L)
+            .apply()
+    }
+
+    fun hasCachedFeed(): Boolean = cacheFile.exists() && cacheFile.length() > 0L
 
     fun getDeliveredIds(): Set<Int> {
         val raw = prefs.getStringSet(KEY_DELIVERED_IDS, emptySet()) ?: emptySet()
@@ -107,5 +135,8 @@ class NotificationStore(context: Context) {
         private const val KEY_ETAG = "etag"
         private const val KEY_LAST_MODIFIED = "last_modified"
         private const val KEY_DELIVERED_IDS = "delivered_ids"
+        private const val KEY_SCHEDULE_VERSION = "schedule_version"
+        private const val KEY_CACHE_EVALUATED = "cache_evaluated"
+        private const val KEY_NEXT_PENDING_PUBLISH_MS = "next_pending_publish_ms"
     }
 }

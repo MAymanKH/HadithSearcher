@@ -10,10 +10,11 @@ class NotificationWorker(
 ) : Worker(appContext, workerParams) {
 
     override fun doWork(): Result {
+        val force = inputData.getBoolean(KEY_FORCE, false)
         val outcome = NotificationEngine.sync(
             context = applicationContext,
             isForeground = false,
-            force = true,
+            force = force,
             deliverNotifications = true,
         )
         return when (outcome) {
@@ -27,6 +28,7 @@ class NotificationWorker(
     }
 
     companion object {
-        private const val MAX_RETRY_ATTEMPTS = 3
+        const val KEY_FORCE = "force"
+        private const val MAX_RETRY_ATTEMPTS = 1
     }
 }

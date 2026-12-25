@@ -11,10 +11,16 @@ import java.util.concurrent.TimeUnit
 
 object NotificationScheduler {
     private const val WORK_NAME = "hadithsearcher_notifications_poll"
-    private const val POLL_INTERVAL_HOURS = 2L
-    private const val BACKOFF_MINUTES = 15L
+    private const val POLL_INTERVAL_MINUTES = 30L
+    private const val POLL_FLEX_MINUTES = 10L
+    private const val BACKOFF_MINUTES = 5L
+    const val SCHEDULE_VERSION = 2
 
-    fun syncSchedule(context: Context, enabled: Boolean) {
+    fun syncSchedule(
+        context: Context,
+        enabled: Boolean,
+        updateExisting: Boolean = false,
+    ) {
         val workManager = WorkManager.getInstance(context.applicationContext)
         if (!enabled) {
             workManager.cancelUniqueWork(WORK_NAME)
@@ -22,10 +28,13 @@ object NotificationScheduler {
         }
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
             .build()
         val request = PeriodicWorkRequestBuilder<NotificationWorker>(
-            POLL_INTERVAL_HOURS,
-            TimeUnit.HOURS,
+            POLL_INTERVAL_MINUTES,
+            TimeUnit.MINUTES,
+            POLL_FLEX_MINUTES,
+            TimeUnit.MINUTES,
         )
             .setConstraints(constraints)
             .setBackoffCriteria(
@@ -34,9 +43,14 @@ object NotificationScheduler {
                 TimeUnit.MINUTES,
             )
             .build()
+        val policy = if (updateExisting) {
+            ExistingPeriodicWorkPolicy.UPDATE
+        } else {
+            ExistingPeriodicWorkPolicy.KEEP
+        }
         workManager.enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            policy,
             request,
         )
     }

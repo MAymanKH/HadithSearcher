@@ -19,6 +19,7 @@ enum class SyncOutcome {
 
 object NotificationEngine {
     private const val FOREGROUND_COOLDOWN_MS = 30L * 60L * 1000L
+    private const val BACKGROUND_COOLDOWN_MS = 15L * 60L * 1000L
     private const val HTTP_TIMEOUT_MS = 10_000
     private const val MAX_FEED_BYTES = 2 * 1024 * 1024
     private val syncLock = Any()
@@ -39,13 +40,21 @@ object NotificationEngine {
         store.language = language
         if (feedUrl.isNotBlank() && store.feedUrl != feedUrl) {
             store.feedUrl = feedUrl
-            store.etag = null
-            store.lastModified = null
+            store.clearFeedMetadata()
         }
         syncVersionAndBaseline(store, currentVersion, nowMs, resetBaseline)
 
         NotificationChannels.ensureChannels(appContext, store.language)
-        NotificationScheduler.syncSchedule(appContext, enabled)
+        val updateExisting =
+            enabled && store.scheduleVersion != NotificationScheduler.SCHEDULE_VERSION
+        NotificationScheduler.syncSchedule(
+            context = appContext,
+            enabled = enabled,
+            updateExisting = updateExisting,
+        )
+        if (enabled) {
+            store.scheduleVersion = NotificationScheduler.SCHEDULE_VERSION
+        }
     }
 
     fun sync(
@@ -57,6 +66,24 @@ object NotificationEngine {
         val appContext = context.applicationContext
         val store = NotificationStore(appContext)
         if (deliverNotifications && !store.enabled) {
+            if (!isForeground) {
+                NotificationScheduler.syncSchedule(appContext, enabled = false)
+            }
+            return SyncOutcome.SKIPPED
+        }
+
+        if (!isForeground && store.enabled &&
+            store.scheduleVersion != NotificationScheduler.SCHEDULE_VERSION
+        ) {
+            NotificationScheduler.syncSchedule(
+                context = appContext,
+                enabled = true,
+                updateExisting = true,
+            )
+            store.scheduleVersion = NotificationScheduler.SCHEDULE_VERSION
+        }
+
+        if (deliverNotifications && !NotificationPoster.hasNotificationPermission(appContext)) {
             return SyncOutcome.SKIPPED
         }
 
@@ -64,22 +91,28 @@ object NotificationEngine {
         val currentVersion = getInstalledVersionName(appContext)
         syncVersionAndBaseline(store, currentVersion, nowMs, resetBaseline = false)
 
-        if (isForeground && !force) {
+        if (!force) {
+            val cooldownMs = if (isForeground) FOREGROUND_COOLDOWN_MS else BACKGROUND_COOLDOWN_MS
             val elapsed = nowMs - store.lastCheckTimestampMs
-            if (elapsed in 0 until FOREGROUND_COOLDOWN_MS) {
+            if (elapsed in 0 until cooldownMs) {
                 return SyncOutcome.SKIPPED
             }
         }
 
+        var cacheMatchesFeed = false
         val fetchResult = fetchFeed(store)
         val rawJson = when (fetchResult) {
             is FetchResult.Updated -> {
-                saveFetchedFeed(store, fetchResult)
+                cacheMatchesFeed = saveFetchedFeed(store, fetchResult)
                 store.lastCheckTimestampMs = nowMs
                 fetchResult.body
             }
             FetchResult.NotModified -> {
                 store.lastCheckTimestampMs = nowMs
+                if (!deliverNotifications || !store.enabled || !needsCacheEvaluation(store, nowMs)) {
+                    return SyncOutcome.SUCCESS
+                }
+                cacheMatchesFeed = store.hasCachedFeed()
                 store.readCachedFeed()
             }
             FetchResult.RetryableError -> return SyncOutcome.RETRY
@@ -106,11 +139,34 @@ object NotificationEngine {
                 item.publishedAtMs > baselineMs
         }.sortedWith(compareBy<RemoteNotificationItem> { it.publishedAtMs }.thenBy { it.id })
 
-        if (eligible.isNotEmpty()) {
-            val postedIds = NotificationPoster.postBatch(appContext, eligible, store.language)
-            if (postedIds.isNotEmpty()) {
-                store.addDeliveredIds(postedIds)
+        val postedIds = if (eligible.isNotEmpty()) {
+            NotificationPoster.postBatch(appContext, eligible, store.language).also { posted ->
+                if (posted.isNotEmpty()) {
+                    store.addDeliveredIds(posted)
+                }
             }
+        } else {
+            emptyList()
+        }
+
+        val allEligiblePosted = eligible.isEmpty() || postedIds.size == eligible.size
+        if (cacheMatchesFeed && allEligiblePosted) {
+            val updatedDeliveredIds = if (postedIds.isEmpty()) deliveredIds else deliveredIds + postedIds
+            val nextPendingPublishMs = items.asSequence()
+                .filter { item ->
+                    !updatedDeliveredIds.contains(item.id) &&
+                        item.publishedAtMs > nowMs &&
+                        item.publishedAtMs > baselineMs &&
+                        item.isApplicableToVersion(currentVersion) &&
+                        !item.isExpired(item.publishedAtMs)
+                }
+                .minOfOrNull { it.publishedAtMs } ?: 0L
+            store.markCacheEvaluated(
+                evaluated = true,
+                nextPendingPublishMs = nextPendingPublishMs,
+            )
+        } else {
+            store.markCacheEvaluated(evaluated = false)
         }
 
         SyncOutcome.SUCCESS
@@ -151,15 +207,25 @@ object NotificationEngine {
         val appUpdated = previousVersion != null && previousVersion != currentVersion
         if (resetBaseline || store.baselineTimestampMs == 0L || appUpdated) {
             store.baselineTimestampMs = maxOf(store.baselineTimestampMs, nowMs)
+            store.markCacheEvaluated(evaluated = false)
         }
-        store.lastAppVersion = currentVersion
+        if (previousVersion != currentVersion) {
+            store.lastAppVersion = currentVersion
+        }
     }
 
-    private fun saveFetchedFeed(store: NotificationStore, result: FetchResult.Updated) {
+    private fun needsCacheEvaluation(store: NotificationStore, nowMs: Long): Boolean {
+        if (!store.cacheEvaluated) return true
+        val nextPendingMs = store.nextPendingPublishMs
+        return nextPendingMs > 0L && nowMs >= nextPendingMs
+    }
+
+    private fun saveFetchedFeed(store: NotificationStore, result: FetchResult.Updated): Boolean {
         if (store.writeCachedFeed(result.body)) {
-            store.etag = result.etag
-            store.lastModified = result.lastModified
+            store.saveFeedMetadata(result.etag, result.lastModified)
+            return true
         }
+        return false
     }
 
     private sealed class FetchResult {
@@ -184,7 +250,7 @@ object NotificationEngine {
                 readTimeout = HTTP_TIMEOUT_MS
                 useCaches = false
                 setRequestProperty("Accept", "application/json")
-                if (store.readCachedFeed() != null) {
+                if (store.hasCachedFeed()) {
                     store.etag?.let { setRequestProperty("If-None-Match", it) }
                     store.lastModified?.let { setRequestProperty("If-Modified-Since", it) }
                 }
