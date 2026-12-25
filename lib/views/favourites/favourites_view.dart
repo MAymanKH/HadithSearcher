@@ -35,6 +35,7 @@ class _FavouritesViewState extends State<FavouritesView> with ScrollToTopMixin {
     super.initState();
     initScrollController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<FavouritesViewModel>().loadFavourites();
     });
   }
@@ -181,9 +182,13 @@ class _FavouriteHadithCard extends StatelessWidget {
         final text =
             citation?.cardText(favourite.hadithText, context.l10n) ??
             '${favourite.hadithText}\n\n${favourite.hadithInfo}';
-        await SharePlus.instance.share(
-          ShareParams(text: '$text\n\nHadith Searcher:\n$appShareUrl'),
-        );
+        try {
+          await SharePlus.instance.share(
+            ShareParams(text: '$text\n\nHadith Searcher:\n$appShareUrl'),
+          );
+        } catch (error, stack) {
+          TelemetryService.report(error, stack, 'favourites.share');
+        }
       },
       onFavourite: onRemove,
       onAlternate: favourite.hasAlternate

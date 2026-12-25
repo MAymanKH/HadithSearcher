@@ -38,23 +38,13 @@ class SettingsViewModel extends ChangeNotifier {
   );
 
   /// Available font families.
-  static const List<String> fontFamilies = [
-    'Roboto',
-    'Cairo',
-    'Tajawal',
-    'Noto Naskh Arabic',
-    'Amiri',
-    'Lateef',
-    'Gulzar',
-    'Aref Ruqaa',
-    'Reem Kufi',
-  ];
+  static const List<String> fontFamilies = AppSettings.validFontFamilies;
 
   /// Available font sizes.
-  static const List<int> fontSizes = [10, 20, 30, 40, 50];
+  static const List<int> fontSizes = AppSettings.validFontSizes;
 
   /// Available padding values.
-  static const List<int> paddingValues = [5, 10, 15, 20, 25, 30];
+  static const List<int> paddingValues = AppSettings.validPaddingValues;
 
   /// Load settings from SharedPreferences.
   Future<void> loadSettings() async {
@@ -122,12 +112,11 @@ class SettingsViewModel extends ChangeNotifier {
 
   /// Update theme preference.
   Future<void> setTheme(ThemePreference theme) async {
-    if (await _settingsService.updateTheme(theme)) {
-      TelemetryService.event('appearance_changed', {
-        'setting': 'theme',
-        'value': theme.name,
-      });
-    }
+    if (!await _settingsService.updateTheme(theme)) return;
+    TelemetryService.event('appearance_changed', {
+      'setting': 'theme',
+      'value': theme.name,
+    });
     _settings = _settings.copyWith(theme: theme);
     notifyListeners();
   }
@@ -144,48 +133,44 @@ class SettingsViewModel extends ChangeNotifier {
 
   /// Update font family.
   Future<void> setFontFamily(String fontFamily) async {
-    if (await _settingsService.updateFontFamily(fontFamily)) {
-      TelemetryService.event('appearance_changed', {
-        'setting': 'font_family',
-        'value': fontFamily,
-      });
-    }
+    if (!await _settingsService.updateFontFamily(fontFamily)) return;
+    TelemetryService.event('appearance_changed', {
+      'setting': 'font_family',
+      'value': fontFamily,
+    });
     _settings = _settings.copyWith(fontFamily: fontFamily);
     notifyListeners();
   }
 
   /// Update font weight.
   Future<void> setFontWeight(FontWeightPreference fontWeight) async {
-    if (await _settingsService.updateFontWeight(fontWeight)) {
-      TelemetryService.event('appearance_changed', {
-        'setting': 'font_weight',
-        'value': fontWeight.name,
-      });
-    }
+    if (!await _settingsService.updateFontWeight(fontWeight)) return;
+    TelemetryService.event('appearance_changed', {
+      'setting': 'font_weight',
+      'value': fontWeight.name,
+    });
     _settings = _settings.copyWith(fontWeight: fontWeight);
     notifyListeners();
   }
 
   /// Update font size.
   Future<void> setFontSize(int fontSize) async {
-    if (await _settingsService.updateFontSize(fontSize)) {
-      TelemetryService.event('appearance_changed', {
-        'setting': 'font_size',
-        'value': fontSize,
-      });
-    }
+    if (!await _settingsService.updateFontSize(fontSize)) return;
+    TelemetryService.event('appearance_changed', {
+      'setting': 'font_size',
+      'value': fontSize,
+    });
     _settings = _settings.copyWith(fontSize: fontSize);
     notifyListeners();
   }
 
   /// Update padding.
   Future<void> setPadding(int padding) async {
-    if (await _settingsService.updatePadding(padding)) {
-      TelemetryService.event('appearance_changed', {
-        'setting': 'padding',
-        'value': padding,
-      });
-    }
+    if (!await _settingsService.updatePadding(padding)) return;
+    TelemetryService.event('appearance_changed', {
+      'setting': 'padding',
+      'value': padding,
+    });
     _settings = _settings.copyWith(padding: padding);
     notifyListeners();
   }

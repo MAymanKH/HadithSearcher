@@ -109,6 +109,25 @@ class AppSettings {
   /// Default settings.
   static const AppSettings defaults = AppSettings();
 
+  /// Supported reading font families.
+  static const List<String> validFontFamilies = [
+    'Roboto',
+    'Cairo',
+    'Tajawal',
+    'Noto Naskh Arabic',
+    'Amiri',
+    'Lateef',
+    'Gulzar',
+    'Aref Ruqaa',
+    'Reem Kufi',
+  ];
+
+  /// Supported reading font sizes.
+  static const List<int> validFontSizes = [10, 20, 30, 40, 50];
+
+  /// Supported reading padding values.
+  static const List<int> validPaddingValues = [5, 10, 15, 20, 25, 30];
+
   /// Flutter ThemeMode based on preference.
   ThemeMode get themeMode => theme.toThemeMode();
 

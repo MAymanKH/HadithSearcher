@@ -27,6 +27,7 @@ class _SimilarHadithViewState extends State<SimilarHadithView>
     TelemetryService.event('screen_viewed', {'screen': 'similar_hadith'});
     initScrollController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       if (widget.hadithId != null) {
         context.read<SimilarHadithViewModel>().loadSimilarHadith(
           widget.hadithId!,

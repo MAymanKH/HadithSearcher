@@ -63,6 +63,9 @@ class UpdateService extends ChangeNotifier {
   bool _inFlightWasAutomatic = false;
   bool _lastCheckPerformedNetwork = false;
 
+  bool get isManualCheckInFlight =>
+      _inFlightCheck != null && !_inFlightWasAutomatic;
+
   @override
   void dispose() {
     _disposed = true;
@@ -92,10 +95,9 @@ class UpdateService extends ChangeNotifier {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   Future<List<AvailableUpdate>> check({bool automatic = false}) async {
-    final inFlight = _inFlightCheck;
-    if (inFlight != null) {
+    while (_inFlightCheck != null) {
       if (automatic || !_inFlightWasAutomatic) return [];
-      final prior = await inFlight;
+      final prior = await _inFlightCheck!;
       if (_lastCheckPerformedNetwork) return prior;
     }
     _inFlightWasAutomatic = automatic;
@@ -133,13 +135,11 @@ class UpdateService extends ChangeNotifier {
               const Duration(days: 1)) {
         return [];
       }
-      if (automatic) {
-        await preferences.setInt(key, _now().millisecondsSinceEpoch);
-      }
       _lastCheckPerformedNetwork = true;
+      final List<AvailableUpdate> updates;
       if (channel == UpdateChannel.play) {
         final code = await _checkPlayVersion();
-        return code != null && code > installedCode
+        updates = code != null && code > installedCode
             ? [
                 AvailableUpdate(
                   source: UpdateSource.play,
@@ -150,22 +150,29 @@ class UpdateService extends ChangeNotifier {
                 ),
               ]
             : [];
+      } else {
+        final abis = await _supportedAbis().timeout(
+          const Duration(seconds: 10),
+        );
+        final results = await Future.wait([
+          _checkSource(
+            UpdateSource.github,
+            () => _github(installedCode, abis),
+            automatic: automatic,
+          ),
+          _checkSource(
+            UpdateSource.fdroid,
+            () => _fdroid(installedCode, abis),
+            automatic: automatic,
+          ),
+        ]);
+        updates = results.whereType<AvailableUpdate>().toList()
+          ..sort((a, b) => b.versionCode.compareTo(a.versionCode));
       }
-      final abis = await _supportedAbis().timeout(const Duration(seconds: 10));
-      final results = await Future.wait([
-        _checkSource(
-          UpdateSource.github,
-          () => _github(installedCode, abis),
-          automatic: automatic,
-        ),
-        _checkSource(
-          UpdateSource.fdroid,
-          () => _fdroid(installedCode, abis),
-          automatic: automatic,
-        ),
-      ]);
-      return results.whereType<AvailableUpdate>().toList()
-        ..sort((a, b) => b.versionCode.compareTo(a.versionCode));
+      if (automatic && (!failed || updates.isNotEmpty)) {
+        await preferences.setInt(key, _now().millisecondsSinceEpoch);
+      }
+      return updates;
     } catch (error, stack) {
       if (error is! PlatformException ||
           error.code != 'play_update_unavailable') {
@@ -320,7 +327,11 @@ class UpdateService extends ChangeNotifier {
           'retry_after': value,
       });
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Expected a JSON object');
+    }
+    return decoded;
   }
 }
 

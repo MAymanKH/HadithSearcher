@@ -22,7 +22,7 @@ class ApiService {
 
   http.Client _activeClient() => _clients[Zone.current] ??= http.Client();
 
-  String get _baseUrl => hadithApiBaseUrl;
+  String get _baseUrl => hadithApiBaseUrl.replaceFirst(RegExp(r'/+$'), '');
   // The deployed API has a 60-second request deadline. Allow transit time too.
   static const requestTimeout = Duration(seconds: 65);
 
@@ -52,8 +52,12 @@ class ApiService {
       query: params.toQueryParams(),
       properties: properties,
       parse: (json) {
+        if (json is! Map) {
+          throw const FormatException('Expected a JSON object');
+        }
+        final metadata = json['metadata'];
         if (params.exclusions.values.any((options) => options.isNotEmpty) &&
-            json['metadata']?['exclusionsApplied'] != true) {
+            (metadata is! Map || metadata['exclusionsApplied'] != true)) {
           return ApiResult.error(ApiError.unsupportedFilters);
         }
         final result = _parseHadiths(json);
@@ -63,7 +67,7 @@ class ApiService {
   }
 
   Future<ApiResult<List<SearchOption>>> getFilterOptions(String kind) => _get(
-    '/v1/data/$kind',
+    '/v1/data/${Uri.encodeComponent(kind)}',
     operation: 'filter_catalog',
     event: 'filter_catalog_completed',
     timeout: const Duration(seconds: 15),
@@ -74,7 +78,7 @@ class ApiService {
   Future<ApiResult<List<Hadith>>> getSimilarHadith(String hadithId) {
     TelemetryService.event('similar_hadith_requested', {'hadith_id': hadithId});
     return _get(
-      '/v1/site/hadith/similar/$hadithId',
+      '/v1/site/hadith/similar/${Uri.encodeComponent(hadithId)}',
       operation: 'similar_hadith',
       event: 'similar_hadith_completed',
       properties: {'hadith_id': hadithId},
@@ -83,54 +87,71 @@ class ApiService {
   }
 
   Future<ApiResult<Hadith>> getAlternateHadith(String hadithId) => _get(
-    '/v1/site/hadith/alternate/$hadithId',
+    '/v1/site/hadith/alternate/${Uri.encodeComponent(hadithId)}',
     operation: 'alternate_hadith',
     event: 'alternate_hadith_completed',
     properties: {'hadith_id': hadithId},
-    parse: (json) => json['data'] == null
-        ? ApiResult.error(ApiError.notFound)
-        : ApiResult.success(Hadith.fromJson(json['data'])),
+    parse: (json) {
+      final data = json is Map ? json['data'] : null;
+      return data is! Map<String, dynamic>
+          ? ApiResult.error(ApiError.notFound)
+          : ApiResult.success(Hadith.fromJson(data));
+    },
   );
 
   Future<ApiResult<HadithOrigins>> getHadithOrigins(String hadithId) => _get(
-    '/v1/site/hadith/usul/$hadithId',
+    '/v1/site/hadith/usul/${Uri.encodeComponent(hadithId)}',
     operation: 'hadith_origins',
     event: 'hadith_origins_completed',
     properties: {'hadith_id': hadithId},
-    parse: (json) => json['data']?['usulHadith'] == null
-        ? ApiResult.error(ApiError.notFound)
-        : ApiResult.success(HadithOrigins.fromJson(json['data']['usulHadith'])),
+    parse: (json) {
+      final data = json is Map ? json['data'] : null;
+      final origins = data is Map ? data['usulHadith'] : null;
+      return origins is! Map<String, dynamic>
+          ? ApiResult.error(ApiError.notFound)
+          : ApiResult.success(HadithOrigins.fromJson(origins));
+    },
   );
 
   Future<ApiResult<BookDetails>> getBookDetails(String bookId) => _get(
-    '/v1/site/book/$bookId',
+    '/v1/site/book/${Uri.encodeComponent(bookId)}',
     operation: 'book_details',
     event: 'book_details_completed',
     properties: {'book_id': bookId},
-    parse: (json) => json['data'] == null
-        ? ApiResult.error(ApiError.notFound)
-        : ApiResult.success(BookDetails.fromJson(json['data'])),
+    parse: (json) {
+      final data = json is Map ? json['data'] : null;
+      return data is! Map<String, dynamic>
+          ? ApiResult.error(ApiError.notFound)
+          : ApiResult.success(BookDetails.fromJson(data));
+    },
   );
 
   Future<ApiResult<ScholarDetails>> getScholarDetails(String scholarId) => _get(
-    '/v1/site/mohdith/$scholarId',
+    '/v1/site/mohdith/${Uri.encodeComponent(scholarId)}',
     operation: 'scholar_details',
     event: 'scholar_details_completed',
     properties: {'scholar_id': scholarId},
-    parse: (json) => json['data'] == null
-        ? ApiResult.error(ApiError.notFound)
-        : ApiResult.success(ScholarDetails.fromJson(json['data'])),
+    parse: (json) {
+      final data = json is Map ? json['data'] : null;
+      return data is! Map<String, dynamic>
+          ? ApiResult.error(ApiError.notFound)
+          : ApiResult.success(ScholarDetails.fromJson(data));
+    },
   );
 
   Future<ApiResult<String>> getSharh(String sharhId) {
     TelemetryService.event('explanation_requested', {'sharh_id': sharhId});
     return _get(
-      '/v1/site/sharh/$sharhId',
+      '/v1/site/sharh/${Uri.encodeComponent(sharhId)}',
       operation: 'explanation',
       event: 'explanation_completed',
       properties: {'sharh_id': sharhId},
       parse: (json) {
-        final sharh = json['data']?['sharhMetadata']?['sharh'] as String?;
+        final data = json is Map ? json['data'] : null;
+        final sharhMeta = data is Map ? data['sharhMetadata'] : null;
+        final sharh = sharhMeta is Map && sharhMeta['sharh'] is String
+            ? sharhMeta['sharh'] as String
+            : null;
         return sharh == null || sharh.isEmpty
             ? ApiResult.error(ApiError.notFound)
             : ApiResult.success(sharh);
@@ -139,23 +160,36 @@ class ApiService {
   }
 
   Future<ApiResult<Hadith>> getHadithById(String hadithId) => _get(
-    '/v1/site/hadith/$hadithId',
+    '/v1/site/hadith/${Uri.encodeComponent(hadithId)}',
     operation: 'hadith_metadata',
     event: 'hadith_metadata_completed',
     properties: {'hadith_id': hadithId},
-    parse: (json) => json['data'] == null
-        ? ApiResult.error(ApiError.notFound)
-        : ApiResult.success(Hadith.fromJson(json['data'])),
+    parse: (json) {
+      final data = json is Map ? json['data'] : null;
+      return data is! Map<String, dynamic>
+          ? ApiResult.error(ApiError.notFound)
+          : ApiResult.success(Hadith.fromJson(data));
+    },
   );
 
   ApiResult<List<Hadith>> _parseHadiths(dynamic json) {
+    if (json is! Map ||
+        json['metadata'] is! Map<String, dynamic> ||
+        json['data'] is! List) {
+      throw const FormatException('Unexpected hadith list payload');
+    }
     final metadata = json['metadata'] as Map<String, dynamic>;
     final hadiths = (json['data'] as List)
-        .map((hadith) => Hadith.fromJson(hadith))
+        .whereType<Map<String, dynamic>>()
+        .map(Hadith.fromJson)
         .toList();
-    final hasNextPage = metadata['hasNextPage'] as bool?;
-    final totalPages = metadata['totalPages'] as num?;
-    final page = metadata['page'] as num?;
+    final hasNextPage = metadata['hasNextPage'] is bool
+        ? metadata['hasNextPage'] as bool
+        : null;
+    final totalPages = metadata['totalPages'] is num
+        ? metadata['totalPages'] as num
+        : null;
+    final page = metadata['page'] is num ? metadata['page'] as num : null;
     return ApiResult.success(
       hadiths,
       hasNextPage:

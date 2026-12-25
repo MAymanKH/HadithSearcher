@@ -45,28 +45,31 @@ class Hadith {
 
   /// Creates a Hadith from API JSON response.
   factory Hadith.fromJson(Map<String, dynamic> json) {
-    final sharh = json['sharhMetadata'] as Map<String, dynamic>?;
+    final rawSharh = json['sharhMetadata'];
+    final sharh = rawSharh is Map<String, dynamic> ? rawSharh : null;
     final sharhId = sharh?['id']?.toString();
-    final explanation = sharh?['sharh'] as String?;
+    final rawExplanation = sharh?['sharh'];
+    final explanation = rawExplanation is String ? rawExplanation : null;
+    final rawCategories = json['categories'];
     return Hadith(
       id: json['hadithId']?.toString() ?? '',
-      text: json['hadith'] ?? '',
-      rawi: json['rawi'] ?? '',
-      mohdith: json['mohdith'] ?? '',
-      book: json['book'] ?? '',
-      numberOrPage: json['numberOrPage'] ?? '',
-      grade: json['grade'] ?? '',
-      explainGrade: json['explainGrade'] ?? '',
-      takhrij: json['takhrij'] ?? '',
+      text: _stringField(json['hadith']),
+      rawi: _stringField(json['rawi']),
+      mohdith: _stringField(json['mohdith']),
+      book: _stringField(json['book']),
+      numberOrPage: _stringField(json['numberOrPage']),
+      grade: _stringField(json['grade']),
+      explainGrade: _stringField(json['explainGrade']),
+      takhrij: _stringField(json['takhrij']),
       bookId: json['bookId']?.toString(),
       mohdithId: json['mohdithId']?.toString(),
-      categories: (json['categories'] as List? ?? const [])
-          .map(
-            (category) =>
-                HadithCategory.fromJson(category as Map<String, dynamic>),
-          )
-          .where((category) => category.name.trim().isNotEmpty)
-          .toList(),
+      categories: rawCategories is List
+          ? rawCategories
+                .whereType<Map<String, dynamic>>()
+                .map(HadithCategory.fromJson)
+                .where((category) => category.name.trim().isNotEmpty)
+                .toList()
+          : const [],
       hasUsulHadith: json['hasUsulHadith'] == true,
       hasSharhMetadata: json['hasSharhMetadata'] == true,
       sharhId: sharhId == null || sharhId.isEmpty || sharhId == '0'
@@ -77,6 +80,9 @@ class Hadith {
       hasAlternateHadithSahih: json['hasAlternateHadithSahih'] == true,
     );
   }
+
+  static String _stringField(Object? value) =>
+      value is String ? value : (value?.toString() ?? '');
 
   Map<String, dynamic> toJson() => {
     'hadithId': id,

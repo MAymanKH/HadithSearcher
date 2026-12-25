@@ -18,6 +18,7 @@ import '../services/telemetry/telemetry_service.dart';
 /// ViewModel for hadith search functionality.
 class SearchViewModel extends ChangeNotifier {
   static const int maxSearchHistory = 20;
+  static const int _maxEmptyExclusionPages = 10;
   static const String _searchHistoryKey = 'searchHistory';
   static final _arabicDiacritics = RegExp(r'[\u064B-\u065F\u0670\u0640]');
   static final _arabicAlef = RegExp(r'[أإآ]');
@@ -526,12 +527,27 @@ class SearchViewModel extends ChangeNotifier {
     _isLoadingMore = false;
     _isAdvancedSearchOpen = false;
     if (autoSearch) {
-      _restoreAdvancedPrefs(_preferences!);
-      unawaited(search(text));
+      final prefs = _preferences;
+      if (prefs != null) {
+        _restoreAdvancedPrefs(prefs);
+        unawaited(search(text));
+      } else {
+        unawaited(_acceptAutoSearchAfterInit(text, _searchGeneration));
+      }
     } else {
       notifyListeners();
     }
     return true;
+  }
+
+  Future<void> _acceptAutoSearchAfterInit(String text, int generation) async {
+    await (_advancedPrefsInitialization ??= _loadAdvancedPrefs());
+    if (_disposed || generation != _searchGeneration) return;
+    final prefs = _preferences;
+    if (prefs != null) {
+      _restoreAdvancedPrefs(prefs);
+    }
+    await search(text);
   }
 
   /// Load favourite hadith IDs for checking.
@@ -617,12 +633,13 @@ class SearchViewModel extends ChangeNotifier {
     }
 
     _isLoading = false;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   /// Load more results (pagination).
   Future<void> loadMore() async {
-    if (_isLoading ||
+    if (_disposed ||
+        _isLoading ||
         _isLoadingMore ||
         !_hasMoreResults ||
         _currentParams == null) {
@@ -634,7 +651,7 @@ class SearchViewModel extends ChangeNotifier {
     notifyListeners();
 
     final result = await _loadMatchingPage(params, generation, retry: true);
-    if (generation != _searchGeneration || result == null) return;
+    if (_disposed || generation != _searchGeneration || result == null) return;
     if (result.isSuccess) {
       _results.addAll(result.data!);
       _hasMoreResults = result.hasNextPage ?? false;
@@ -648,12 +665,13 @@ class SearchViewModel extends ChangeNotifier {
     int generation, {
     bool retry = false,
   }) async {
-    while (generation == _searchGeneration) {
+    var emptyPages = 0;
+    while (!_disposed && generation == _searchGeneration) {
       var result = await _api.searchHadith(params);
-      if (generation != _searchGeneration) return null;
+      if (_disposed || generation != _searchGeneration) return null;
       if (retry && result.isError) {
         result = await _api.searchHadith(params);
-        if (generation != _searchGeneration) return null;
+        if (_disposed || generation != _searchGeneration) return null;
       }
       _currentParams = params;
       if (result.isError ||
@@ -661,6 +679,9 @@ class SearchViewModel extends ChangeNotifier {
           params.exclusions.values.every((options) => options.isEmpty) ||
           result.hasNextPage != true) {
         return result;
+      }
+      if (++emptyPages >= _maxEmptyExclusionPages) {
+        return ApiResult.success(const [], hasNextPage: false);
       }
       params = params.nextPage();
     }
@@ -673,7 +694,7 @@ class SearchViewModel extends ChangeNotifier {
       final success = await _db.removeFavourite(hadith.id);
       if (success) {
         _favouriteIds.remove(hadith.id);
-        notifyListeners();
+        if (!_disposed) notifyListeners();
         return null;
       } else {
         return 'فشل إزالة الحديث من المفضلة';
@@ -690,7 +711,7 @@ class SearchViewModel extends ChangeNotifier {
       if (success) {
         unawaited(FavouriteDetailsService().saveOffline(hadith));
         _favouriteIds.add(hadith.id);
-        notifyListeners();
+        if (!_disposed) notifyListeners();
         return null;
       } else {
         return 'فشل إضافة الحديث للمفضلة';

@@ -28,11 +28,14 @@ class FavouritesViewModel extends ChangeNotifier {
 
   /// Load all favourites from database.
   Future<void> loadFavourites() async {
+    if (_disposed) return;
     _isLoading = true;
     notifyListeners();
 
-    _favourites = await _db.getFavourites();
+    final favourites = await _db.getFavourites();
+    if (_disposed) return;
 
+    _favourites = favourites;
     _isLoading = false;
     notifyListeners();
   }
@@ -49,7 +52,7 @@ class FavouritesViewModel extends ChangeNotifier {
     final success = await _db.removeFavourite(hadithId);
     if (success) {
       _favourites.removeWhere((f) => f.hadithId == hadithId);
-      notifyListeners();
+      if (!_disposed) notifyListeners();
       return null;
     } else {
       return 'فشل إزالة الحديث من المفضلة';

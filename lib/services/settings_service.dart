@@ -31,18 +31,33 @@ class SettingsService {
   Future<AppSettings> getSettings() async {
     try {
       final p = await prefs;
+      final savedFontFamily = p.getString(_fontFamilyKey);
+      final savedFontSize = p.getInt(_fontSizeKey);
+      final savedPadding = p.getInt(_paddingKey);
       return AppSettings(
         theme: ThemePreference.fromString(p.getString(_themeKey) ?? 'system'),
         colorScheme: ColorSchemePreference.fromString(
           p.getString(_colorSchemeKey),
         ),
         language: p.getString(_languageKey) == 'en' ? 'en' : 'ar',
-        fontFamily: p.getString(_fontFamilyKey) ?? 'Roboto',
+        fontFamily:
+            savedFontFamily != null &&
+                AppSettings.validFontFamilies.contains(savedFontFamily)
+            ? savedFontFamily
+            : AppSettings.defaults.fontFamily,
         fontWeight: FontWeightPreference.fromString(
           p.getString(_fontWeightKey) ?? 'bold',
         ),
-        fontSize: p.getInt(_fontSizeKey) ?? 20,
-        padding: p.getInt(_paddingKey) ?? 10,
+        fontSize:
+            savedFontSize != null &&
+                AppSettings.validFontSizes.contains(savedFontSize)
+            ? savedFontSize
+            : AppSettings.defaults.fontSize,
+        padding:
+            savedPadding != null &&
+                AppSettings.validPaddingValues.contains(savedPadding)
+            ? savedPadding
+            : AppSettings.defaults.padding,
         automaticUpdateChecks: p.getBool(_automaticUpdateChecksKey) ?? true,
         notificationsEnabled: p.getBool(_notificationsEnabledKey) ?? true,
         showSearchHistory: p.getBool(_showSearchHistoryKey) ?? true,
@@ -50,21 +65,27 @@ class SettingsService {
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.getSettings');
       // Return default settings on error
-      return AppSettings(
-        theme: ThemePreference.system,
-        fontFamily: 'Roboto',
-        fontWeight: FontWeightPreference.bold,
-        fontSize: 20,
-        padding: 10,
-      );
+      return AppSettings.defaults;
     }
   }
 
-  Future<bool> hasCompletedWelcome() async =>
-      (await prefs).getBool(_welcomeKey) ?? false;
+  Future<bool> hasCompletedWelcome() async {
+    try {
+      return (await prefs).getBool(_welcomeKey) ?? false;
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'settings.hasCompletedWelcome');
+      return false;
+    }
+  }
 
-  Future<bool> completeWelcome() async =>
-      (await prefs).setBool(_welcomeKey, true);
+  Future<bool> completeWelcome() async {
+    try {
+      return await (await prefs).setBool(_welcomeKey, true);
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'settings.completeWelcome');
+      return false;
+    }
+  }
 
   Future<bool> hasCompletedNotificationsSetup() async {
     try {
@@ -98,11 +119,27 @@ class SettingsService {
     }
   }
 
-  Future<bool> updateLanguage(String language) async =>
-      (await prefs).setString(_languageKey, language);
+  Future<bool> updateLanguage(String language) async {
+    try {
+      return await (await prefs).setString(_languageKey, language);
+    } catch (error, stack) {
+      TelemetryService.report(error, stack, 'settings.updateLanguage');
+      return false;
+    }
+  }
 
-  Future<bool> updateAutomaticUpdateChecks(bool enabled) async =>
-      (await prefs).setBool(_automaticUpdateChecksKey, enabled);
+  Future<bool> updateAutomaticUpdateChecks(bool enabled) async {
+    try {
+      return await (await prefs).setBool(_automaticUpdateChecksKey, enabled);
+    } catch (error, stack) {
+      TelemetryService.report(
+        error,
+        stack,
+        'settings.updateAutomaticUpdateChecks',
+      );
+      return false;
+    }
+  }
 
   Future<bool> updateShowSearchHistory(bool enabled) async {
     try {
@@ -134,8 +171,7 @@ class SettingsService {
   Future<bool> updateTheme(ThemePreference theme) async {
     try {
       final p = await prefs;
-      await p.setString(_themeKey, theme.toDbString());
-      return true;
+      return await p.setString(_themeKey, theme.toDbString());
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.updateTheme');
       return false;
@@ -155,8 +191,7 @@ class SettingsService {
   Future<bool> updateFontFamily(String fontFamily) async {
     try {
       final p = await prefs;
-      await p.setString(_fontFamilyKey, fontFamily);
-      return true;
+      return await p.setString(_fontFamilyKey, fontFamily);
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.updateFontFamily');
       return false;
@@ -167,8 +202,7 @@ class SettingsService {
   Future<bool> updateFontWeight(FontWeightPreference fontWeight) async {
     try {
       final p = await prefs;
-      await p.setString(_fontWeightKey, fontWeight.toDbString());
-      return true;
+      return await p.setString(_fontWeightKey, fontWeight.toDbString());
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.updateFontWeight');
       return false;
@@ -179,8 +213,7 @@ class SettingsService {
   Future<bool> updateFontSize(int fontSize) async {
     try {
       final p = await prefs;
-      await p.setInt(_fontSizeKey, fontSize);
-      return true;
+      return await p.setInt(_fontSizeKey, fontSize);
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.updateFontSize');
       return false;
@@ -191,8 +224,7 @@ class SettingsService {
   Future<bool> updatePadding(int padding) async {
     try {
       final p = await prefs;
-      await p.setInt(_paddingKey, padding);
-      return true;
+      return await p.setInt(_paddingKey, padding);
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.updatePadding');
       return false;
@@ -203,20 +235,22 @@ class SettingsService {
   Future<bool> saveSettings(AppSettings settings) async {
     try {
       final p = await prefs;
-      await p.setString(_themeKey, settings.theme.toDbString());
-      await p.setString(_colorSchemeKey, settings.colorScheme.name);
-      await p.setString(_languageKey, settings.language == 'en' ? 'en' : 'ar');
-      await p.setString(_fontFamilyKey, settings.fontFamily);
-      await p.setString(_fontWeightKey, settings.fontWeight.toDbString());
-      await p.setInt(_fontSizeKey, settings.fontSize);
-      await p.setInt(_paddingKey, settings.padding);
-      await p.setBool(
-        _automaticUpdateChecksKey,
-        settings.automaticUpdateChecks,
-      );
-      await p.setBool(_notificationsEnabledKey, settings.notificationsEnabled);
-      await p.setBool(_showSearchHistoryKey, settings.showSearchHistory);
-      return true;
+      final results = [
+        await p.setString(_themeKey, settings.theme.toDbString()),
+        await p.setString(_colorSchemeKey, settings.colorScheme.name),
+        await p.setString(_languageKey, settings.language == 'en' ? 'en' : 'ar'),
+        await p.setString(_fontFamilyKey, settings.fontFamily),
+        await p.setString(_fontWeightKey, settings.fontWeight.toDbString()),
+        await p.setInt(_fontSizeKey, settings.fontSize),
+        await p.setInt(_paddingKey, settings.padding),
+        await p.setBool(
+          _automaticUpdateChecksKey,
+          settings.automaticUpdateChecks,
+        ),
+        await p.setBool(_notificationsEnabledKey, settings.notificationsEnabled),
+        await p.setBool(_showSearchHistoryKey, settings.showSearchHistory),
+      ];
+      return results.every((saved) => saved);
     } catch (error, stack) {
       TelemetryService.report(error, stack, 'settings.saveSettings');
       return false;

@@ -14,6 +14,7 @@ Future<void> checkForUpdates(
   bool automatic = false,
 }) async {
   final service = context.read<UpdateService>();
+  if (!automatic && service.isManualCheckInFlight) return;
   final updates = await service.check(automatic: automatic);
   if (!context.mounted) return;
   if (updates.isEmpty) {
